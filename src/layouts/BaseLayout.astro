@@ -1,4 +1,5 @@
 ---
+import { ClientRouter } from 'astro:transitions';
 import '@fayso/nostyle-css';
 import '../styles/marketplace.css';
 import { MARKETPLACE_ITEMS, getCategoryLabel } from '../data/registry';
@@ -34,16 +35,27 @@ const {
       rel="stylesheet"
     />
     <title>{title}</title>
+    <ClientRouter />
     <script is:inline>
       (() => {
-        const saved = localStorage.getItem('mp-theme');
-        if (saved === 'light' || saved === 'dark') {
-          document.documentElement.setAttribute('data-theme', saved);
-        }
+        const applyTheme = () => {
+          const saved = localStorage.getItem('mp-theme');
+          if (saved === 'light' || saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', saved);
+          }
+        };
+        applyTheme();
+        document.addEventListener('astro:after-swap', applyTheme);
       })();
     </script>
   </head>
   <body>
+    <div
+      id="nav-progress-bar"
+      aria-hidden="true"
+      transition:persist
+      style="position: fixed; top: 0; left: 0; height: 3px; width: 0%; opacity: 0; background: linear-gradient(90deg, var(--mp-accent, #3b82f6), var(--mp-accent-2, #06b6d4)); z-index: 9999; pointer-events: none; transition: width 220ms ease, opacity 180ms ease;"
+    ></div>
     <div class="mp-ambient" aria-hidden="true"></div>
     <header class="mp-header">
       <nav class="mp-container mp-nav" aria-label="Primary">
@@ -165,17 +177,23 @@ const {
       };
       requestAnimationFrame(raf);
 
-      document.querySelectorAll<HTMLAnchorElement>('a[href^="/#"], a[href^="#"]').forEach((anchor) => {
-        anchor.addEventListener('click', (e) => {
-          const href = anchor.getAttribute('href') ?? '';
-          const hashIndex = href.indexOf('#');
-          if (hashIndex === -1) return;
-          const targetId = href.slice(hashIndex + 1);
-          const target = document.getElementById(targetId);
-          if (target) {
-            e.preventDefault();
-            lenis.scrollTo(target, { offset: -72 });
-          }
+      // Navigation progress bar
+      let progressHideTimer: number | undefined;
+      let progressResetTimer: number | undefined;
+
+      const getProgressBar = (): HTMLElement | null => document.getElementById('nav-progress-bar');
+
+      document.addEventListener('astro:before-preparation', () => {
+        const bar = getProgressBar();
+        if (!bar) return;
+        window.clearTimeout(progressHideTimer);
+        window.clearTimeout(progressResetTimer);
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+        bar.style.opacity = '1';
+        requestAnimationFrame(() => {
+          bar.style.transition = 'width 220ms ease, opacity 180ms ease';
+          bar.style.width = '75%';
         });
       });
 
@@ -189,22 +207,10 @@ const {
         }
       };
 
-      syncThemeIcons();
-
-      document.getElementById('theme-toggle')?.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') ?? 'dark';
-        const next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        localStorage.setItem('mp-theme', next);
-        syncThemeIcons();
-      });
-
-      // Command palette
-      const modal = document.getElementById('cmd-modal');
-      const cmdInput = document.getElementById('cmd-input') as HTMLInputElement | null;
-      const cmdItems = document.querySelectorAll<HTMLElement>('#cmd-results [data-cmd-search]');
-
       const setModalOpen = (open: boolean): void => {
+        const modal = document.getElementById('cmd-modal');
+        const cmdInput = document.getElementById('cmd-input') as HTMLInputElement | null;
+        const cmdItems = document.querySelectorAll<HTMLElement>('#cmd-results [data-cmd-search]');
         if (!modal) return;
         modal.setAttribute('data-open', String(open));
         if (open) {
@@ -217,14 +223,10 @@ const {
         }
       };
 
-      document.getElementById('cmd-open-btn')?.addEventListener('click', () => setModalOpen(true));
-      modal?.addEventListener('click', (e) => {
-        if (e.target === modal) setModalOpen(false);
-      });
-
       window.addEventListener('keydown', (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
           e.preventDefault();
+          const modal = document.getElementById('cmd-modal');
           const isOpen = modal?.getAttribute('data-open') === 'true';
           setModalOpen(!isOpen);
         } else if (e.key === 'Escape') {
@@ -232,33 +234,82 @@ const {
         }
       });
 
-      cmdInput?.addEventListener('input', () => {
-        const q = cmdInput.value.trim().toLowerCase();
-        cmdItems.forEach((el) => {
-          const text = el.dataset.cmdSearch ?? '';
-          el.style.display = q.length === 0 || text.includes(q) ? 'flex' : 'none';
+      const initPage = (): void => {
+        const bar = getProgressBar();
+        if (bar && bar.style.opacity === '1') {
+          bar.style.width = '100%';
+          progressHideTimer = window.setTimeout(() => {
+            bar.style.opacity = '0';
+            progressResetTimer = window.setTimeout(() => {
+              bar.style.width = '0%';
+            }, 200);
+          }, 120);
+        }
+
+        document.querySelectorAll<HTMLAnchorElement>('a[href^="/#"], a[href^="#"]').forEach((anchor) => {
+          anchor.addEventListener('click', (e) => {
+            const href = anchor.getAttribute('href') ?? '';
+            const hashIndex = href.indexOf('#');
+            if (hashIndex === -1) return;
+            const targetId = href.slice(hashIndex + 1);
+            const target = document.getElementById(targetId);
+            if (target) {
+              e.preventDefault();
+              lenis.scrollTo(target, { offset: -72 });
+            }
+          });
         });
-      });
 
-      const animatedEls = document.querySelectorAll<HTMLElement>('.mp-animate');
-      if (animatedEls.length > 0) {
-        animate(
-          animatedEls,
-          { opacity: [0, 1], y: [12, 0] },
-          { duration: 0.42, delay: stagger(0.035), ease: 'easeOut' },
-        );
-      }
+        syncThemeIcons();
 
-      document.querySelectorAll<HTMLElement>('.mp-reveal').forEach((el) => {
-        el.style.opacity = '0';
-        inView(
-          el,
-          () => {
-            animate(el, { opacity: [0, 1], y: [18, 0] }, { duration: 0.48, ease: 'easeOut' });
-          },
-          { amount: 0.15 },
-        );
-      });
+        document.getElementById('theme-toggle')?.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme') ?? 'dark';
+          const next = current === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          localStorage.setItem('mp-theme', next);
+          syncThemeIcons();
+        });
+
+        // Command palette
+        const modal = document.getElementById('cmd-modal');
+        const cmdInput = document.getElementById('cmd-input') as HTMLInputElement | null;
+        const cmdItems = document.querySelectorAll<HTMLElement>('#cmd-results [data-cmd-search]');
+
+        document.getElementById('cmd-open-btn')?.addEventListener('click', () => setModalOpen(true));
+        modal?.addEventListener('click', (e) => {
+          if (e.target === modal) setModalOpen(false);
+        });
+
+        cmdInput?.addEventListener('input', () => {
+          const q = cmdInput.value.trim().toLowerCase();
+          cmdItems.forEach((el) => {
+            const text = el.dataset.cmdSearch ?? '';
+            el.style.display = q.length === 0 || text.includes(q) ? 'flex' : 'none';
+          });
+        });
+
+        const animatedEls = document.querySelectorAll<HTMLElement>('.mp-animate');
+        if (animatedEls.length > 0) {
+          animate(
+            animatedEls,
+            { opacity: [0, 1], y: [12, 0] },
+            { duration: 0.42, delay: stagger(0.035), ease: 'easeOut' },
+          );
+        }
+
+        document.querySelectorAll<HTMLElement>('.mp-reveal').forEach((el) => {
+          el.style.opacity = '0';
+          inView(
+            el,
+            () => {
+              animate(el, { opacity: [0, 1], y: [18, 0] }, { duration: 0.48, ease: 'easeOut' });
+            },
+            { amount: 0.15 },
+          );
+        });
+      };
+
+      document.addEventListener('astro:page-load', initPage);
     </script>
   </body>
 </html>
