@@ -150,17 +150,10 @@ export interface ProjectQueryOptions {
 
 export function buildDynamicVisuals(
   slug: string,
-  landingPage: string | undefined,
+  _landingPage?: string,
   _githubUrl?: string,
 ): { primary: string; fallback: string } {
   const previewSvg = `${getApiBaseUrl()}/api/projects/${encodeURIComponent(slug)}/preview.svg`;
-  const cleanLanding = landingPage?.trim();
-  if (cleanLanding && /^https?:\/\//i.test(cleanLanding)) {
-    return {
-      primary: `https://s0.wp.com/mshots/v1/${encodeURIComponent(cleanLanding)}?w=1200&h=750`,
-      fallback: previewSvg,
-    };
-  }
   return { primary: previewSvg, fallback: '/favicon.svg' };
 }
 
