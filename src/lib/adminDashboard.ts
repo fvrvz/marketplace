@@ -394,7 +394,7 @@ function renderInstallMethodRows(methods: readonly InstallMethodDto[]): void {
   list.innerHTML = rows
     .map(
       (m, idx) => `
-      <div class="mp-install-method-row" style="display: grid; grid-template-columns: 140px 1fr auto; gap: 0.5rem; align-items: center;">
+      <div class="mp-install-method-row">
         <input class="mp-control mp-install-label-input" placeholder="Label (npm)" value="${escapeHtml(m.label)}" />
         <input class="mp-control mp-mono mp-install-cmd-input" placeholder="Command (npm install ...)" value="${escapeHtml(m.command)}" />
         <button type="button" class="mp-icon-btn danger mp-remove-install-row" data-row-idx="${idx}" data-tooltip="Remove method" aria-label="Remove method">${ICON_DELETE}</button>
