@@ -64,3 +64,10 @@ jobs:
           workspaces: packages/cli
       - working-directory: packages/cli
         run: node --check bin/fvrvz-market.js && cargo check
+
+  guard-and-check:
+    name: guard-and-check
+    needs: [branch-policy, web-check, worker-check, cli-check]
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "All parallel checks passed."
