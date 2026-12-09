@@ -88,6 +88,7 @@ publicRoutes.get('/projects/:slug/preview.svg', async (c) => {
     version: gh?.latestTag?.replace(/^v/i, '') || row?.version || '1.0.0',
     accentColor: row?.accentColor ?? '#3b82f6',
     stars: gh?.stars ?? 0,
+    landingPage: row?.landingPage ?? null,
   });
 
   return c.body(svg, 200, {

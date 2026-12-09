@@ -35,20 +35,13 @@ export function parseGithubRepo(githubUrl: string): string | null {
 
 export function buildVisualUrls(
   slug: string,
-  landingPage: string | null | undefined,
+  _landingPage: string | null | undefined,
   apiBase = 'https://marketplace-api.codefaraaz.workers.dev',
 ): VisualUrls {
   const previewSvg = `${apiBase}/api/projects/${encodeURIComponent(slug)}/preview.svg`;
-  const cleanLanding = landingPage?.trim();
-  if (cleanLanding && /^https?:\/\//i.test(cleanLanding)) {
-    return {
-      primary: `https://s0.wp.com/mshots/v1/${encodeURIComponent(cleanLanding)}?w=1200&h=750`,
-      fallback: previewSvg,
-    };
-  }
   return {
     primary: previewSvg,
-    fallback: previewSvg,
+    fallback: '/favicon.svg',
   };
 }
 
@@ -216,6 +209,7 @@ export function renderProjectPreviewSvg(params: {
   readonly version: string;
   readonly accentColor: string;
   readonly stars: number;
+  readonly landingPage?: string | null;
 }): string {
   const accent = /^#[0-9a-fA-F]{6}$/.test(params.accentColor) ? params.accentColor : '#3b82f6';
   const name = escapeXml(params.name.slice(0, 36));
@@ -224,6 +218,18 @@ export function renderProjectPreviewSvg(params: {
   const language = escapeXml(params.language.slice(0, 24));
   const version = escapeXml(`v${params.version}`);
   const starsText = params.stars > 0 ? `★ ${params.stars}` : 'fvrvz.market';
+  const hostLabel = params.landingPage
+    ? escapeXml(params.landingPage.replace(/^https?:\/\//i, '').replace(/\/+$/, '').slice(0, 48))
+    : '';
+
+  const topBar = hostLabel
+    ? `<rect x="84" y="64" width="1032" height="52" rx="14" fill="#18181b" stroke="#27272a"/>
+       <circle cx="114" cy="90" r="6" fill="#ef4444"/><circle cx="136" cy="90" r="6" fill="#f59e0b"/><circle cx="158" cy="90" r="6" fill="#10b981"/>
+       <text x="600" y="96" text-anchor="middle" fill="#a1a1aa" font-family="JetBrains Mono, ui-monospace, monospace" font-size="18">${hostLabel}</text>
+       <rect x="960" y="75" width="136" height="30" rx="15" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-opacity="0.45"/>
+       <text x="1028" y="95" text-anchor="middle" fill="#34d399" font-family="Inter, system-ui, sans-serif" font-size="14" font-weight="700">LIVE</text>`
+    : `<rect x="84" y="88" width="170" height="40" rx="20" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-opacity="0.5"/>
+       <text x="169" y="114" text-anchor="middle" fill="#e4e4e7" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">${category}</text>`;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 750" width="1200" height="750" role="img" aria-label="${name}">
   <defs>
@@ -244,8 +250,7 @@ export function renderProjectPreviewSvg(params: {
     <line x1="240" y1="0" x2="240" y2="750"/><line x1="480" y1="0" x2="480" y2="750"/>
     <line x1="720" y1="0" x2="720" y2="750"/><line x1="960" y1="0" x2="960" y2="750"/>
   </g>
-  <rect x="84" y="88" width="170" height="40" rx="20" fill="${accent}" fill-opacity="0.18" stroke="${accent}" stroke-opacity="0.5"/>
-  <text x="169" y="114" text-anchor="middle" fill="#e4e4e7" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="1.2">${category}</text>
+  ${topBar}
   <text x="84" y="295" fill="#fafafa" font-family="Inter, system-ui, sans-serif" font-size="72" font-weight="800" letter-spacing="-2">${name}</text>
   <text x="84" y="365" fill="#a1a1aa" font-family="Inter, system-ui, sans-serif" font-size="28" font-weight="500">${tagline}</text>
   <rect x="84" y="575" width="1032" height="1" fill="#27272a"/>
