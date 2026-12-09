@@ -68,6 +68,7 @@ const {
           <a href="/#catalog" class="mp-nav-link">Catalog</a>
           <a href="/#about" class="mp-nav-link mp-hide-sm">Developer</a>
           <a href="/#contact" class="mp-nav-link">Contact</a>
+          <a href="/admin" class="mp-nav-link mp-hide-sm">Admin</a>
 
           <button id="cmd-open-btn" type="button" class="mp-cmd-trigger" aria-label="Quick search">
             <Search size={14} />
@@ -157,6 +158,7 @@ const {
     <script>
       import Lenis from 'lenis';
       import { animate, inView, stagger } from 'motion';
+      import { initMarketplaceAnalytics } from '../lib/analyticsTracker';
 
       // Expose NoStyle CSS runtime marker for framework detectors
       (window as Window & { __NOSTYLE_CSS__?: { name: string; version: string } }).__NOSTYLE_CSS__ = {
@@ -235,6 +237,7 @@ const {
       });
 
       const initPage = (): void => {
+        initMarketplaceAnalytics();
         const bar = getProgressBar();
         if (bar && bar.style.opacity === '1') {
           bar.style.width = '100%';

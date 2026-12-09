@@ -1,0 +1,176 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Control Center — fvrvz.market Admin">
+  <section class="mp-section" style="padding-top: 2rem;">
+    <div class="mp-container">
+      <!-- Auth Gate -->
+      <div id="admin-auth-gate" class="mp-panel" style="max-width: 440px; margin: 2.5rem auto; display: none;">
+        <h1 style="margin: 0 0 0.4rem; font-size: 1.35rem; font-weight: 800;">FaySo Control Center</h1>
+        <p style="margin: 0 0 1.2rem; font-size: 0.85rem; color: var(--mp-muted);">
+          Sign in via Cloudflare Zero Trust Access or enter your <code class="mp-mono">ADMIN_API_KEY</code>.
+        </p>
+        <div id="admin-auth-error" style="display: none; color: #ef4444; font-size: 0.82rem; margin-bottom: 0.75rem;"></div>
+        <form id="admin-token-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
+          <input
+            id="admin-token-input"
+            type="password"
+            class="mp-search-input"
+            style="padding-left: 0.9rem;"
+            placeholder="Paste ADMIN_API_KEY..."
+            required
+          />
+          <button type="submit" class="mp-btn mp-btn-primary">Unlock Control Center</button>
+        </form>
+      </div>
+
+      <!-- Main Admin Dashboard -->
+      <div id="admin-app-shell" style="display: none;">
+        <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom: 1.5rem;">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="mp-status-dot" aria-hidden="true"></span>
+              <span style="font-size: 0.78rem; font-weight: 600; color: var(--mp-success);">LIVE CONTROL CENTER</span>
+            </div>
+            <h1 style="margin: 0.2rem 0 0; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800;">
+              Marketplace Analytics &amp; Registry
+            </h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="admin-identity-badge" class="mp-badge mp-mono">admin</span>
+            <button id="admin-refresh-btn" type="button" class="mp-btn">Refresh</button>
+          </div>
+        </div>
+
+        <!-- KPI Cards -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
+          <div class="mp-panel">
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Active Now (3m)</div>
+            <div id="kpi-active-visitors" style="font-size: 1.75rem; font-weight: 800; color: var(--mp-success);">0</div>
+          </div>
+          <div class="mp-panel">
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Today Unique Visitors</div>
+            <div id="kpi-today-visitors" style="font-size: 1.75rem; font-weight: 800;">0</div>
+          </div>
+          <div class="mp-panel">
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Today Page Views</div>
+            <div id="kpi-today-views" style="font-size: 1.75rem; font-weight: 800;">0</div>
+          </div>
+          <div class="mp-panel">
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Projects in D1</div>
+            <div id="kpi-total-projects" style="font-size: 1.75rem; font-weight: 800;">0</div>
+          </div>
+          <div class="mp-panel">
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Total Downloads</div>
+            <div id="kpi-total-downloads" style="font-size: 1.75rem; font-weight: 800;">0</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.1rem; margin-bottom: 1.25rem;">
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Daily Visitors &amp; Views (30d)</h2>
+            <div style="height: 240px; position: relative;">
+              <canvas id="chart-daily-visitors"></canvas>
+            </div>
+          </div>
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Weekly Visitors vs Downloads (12w)</h2>
+            <div style="height: 240px; position: relative;">
+              <canvas id="chart-weekly-trends"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top Packages + Realtime Sessions + Service Uptime -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.1rem; margin-bottom: 1.5rem;">
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Top Packages</h2>
+            <div style="height: 220px; position: relative;">
+              <canvas id="chart-top-packages"></canvas>
+            </div>
+          </div>
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Realtime Active Visitors</h2>
+            <div id="realtime-sessions-list" style="display: flex; flex-direction: column; gap: 0.45rem;"></div>
+          </div>
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">FaySo Service Health</h2>
+            <div id="admin-health-list" style="display: flex; flex-direction: column; gap: 0.45rem;"></div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Project Form -->
+        <div id="project-editor-card" class="mp-panel" style="margin-bottom: 1.5rem;">
+          <div class="flex items-center justify-between gap-2" style="margin-bottom: 1rem;">
+            <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Add / Update Project or Package</h2>
+            <button id="admin-reset-form-btn" type="button" class="mp-btn" style="height: 30px; font-size: 0.78rem;">Clear Form</button>
+          </div>
+          <form id="admin-project-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
+            <input id="proj-slug" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Slug (e.g. nostyle-css)" required />
+            <input id="proj-name" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Display Name" required />
+            <input id="proj-tagline" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Short Tagline" required />
+            <select id="proj-category" class="mp-search-input" style="padding-left: 0.8rem;">
+              <option value="package">Package</option>
+              <option value="ui-kit">UI Kit</option>
+              <option value="saas">SaaS</option>
+              <option value="app">App</option>
+            </select>
+            <input id="proj-ecosystem" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Ecosystem (npm, go, react...)" required />
+            <input id="proj-language" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Language / Stack" required />
+            <input id="proj-version" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Version (e.g. 1.0.0)" value="1.0.0" />
+            <input id="proj-github" type="url" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="GitHub Repo URL" required />
+            <input id="proj-landing" type="url" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Live URL (optional, for screenshot)" />
+            <input id="proj-install-label" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Install Label (npm, go get...)" value="npm" />
+            <input id="proj-install" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Install Command" />
+            <input id="proj-tags" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Tags (comma separated)" />
+            <textarea id="proj-description" rows="2" class="mp-search-input" style="padding: 0.65rem 0.8rem; grid-column: 1 / -1;" placeholder="Fallback custom description (used if GitHub repo description is empty)" required></textarea>
+            <div class="flex flex-wrap items-center gap-4" style="grid-column: 1 / -1;">
+              <label class="flex items-center gap-2" style="font-size: 0.85rem;">
+                <input id="proj-featured" type="checkbox" /> Featured
+              </label>
+              <label class="flex items-center gap-2" style="font-size: 0.85rem;">
+                <input id="proj-private" type="checkbox" /> Private
+              </label>
+              <button type="submit" class="mp-btn mp-btn-primary">Save Project to D1</button>
+              <span id="admin-project-status" style="font-size: 0.82rem; color: var(--mp-muted);"></span>
+            </div>
+          </form>
+        </div>
+
+        <!-- Projects Table -->
+        <div class="mp-panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
+          <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Registered Projects</h2>
+          <table style="width: 100%; border-collapse: collapse; text-align: left;">
+            <thead>
+              <tr style="border-bottom: 1px solid var(--mp-border); font-size: 0.78rem; color: var(--mp-subtle);">
+                <th style="padding: 0.5rem 0.6rem;">Project</th>
+                <th style="padding: 0.5rem 0.6rem;">Category / Stack</th>
+                <th style="padding: 0.5rem 0.6rem;">Description Source</th>
+                <th style="padding: 0.5rem 0.6rem;">Downloads</th>
+                <th style="padding: 0.5rem 0.6rem; text-align: right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admin-projects-tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Contact Messages -->
+        <div class="mp-panel">
+          <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Contact Messages</h2>
+          <div id="admin-messages-list" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { initAdminDashboard } from '../../lib/adminDashboard';
+    document.addEventListener('astro:page-load', () => {
+      if (window.location.pathname.startsWith('/admin')) {
+        void initAdminDashboard();
+      }
+    });
+  </script>
+</BaseLayout>

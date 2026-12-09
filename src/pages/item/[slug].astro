@@ -2,6 +2,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import WeeklyChart from '../../components/WeeklyChart.astro';
 import { MARKETPLACE_ITEMS, getCategoryLabel, type MarketplaceItem } from '../../data/registry';
+import { buildDynamicVisuals } from '../../lib/marketplaceApi';
 import { ArrowLeft, ArrowUpRight, Copy, Check, CircleCheck, Lock } from '@lucide/astro';
 
 export function getStaticPaths(): Array<{ params: { slug: string }; props: { item: MarketplaceItem } }> {
@@ -18,6 +19,7 @@ interface Props {
 const { item } = Astro.props;
 const latestWeek = item.fallbackDownloads.weekly.at(-1)?.count ?? 0;
 const primaryMethod = item.installMethods[0];
+const visuals = buildDynamicVisuals(item.links.landingPage, item.links.github);
 ---
 
 <BaseLayout title={`${item.name} — fvrvz.market`} description={item.tagline}>
@@ -38,8 +40,13 @@ const primaryMethod = item.installMethods[0];
         <div style="display: flex; flex-direction: column; gap: 1.25rem;">
           <div class="mp-panel" style="padding: 0; overflow: hidden;">
             <img
-              src={item.screenshot}
+              id="detail-visual-img"
+              src={visuals.primary}
+              data-fallback={visuals.fallback}
               alt={`${item.name} screenshot`}
+              loading="lazy"
+              decoding="async"
+              onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
               style="width: 100%; height: auto; display: block;"
             />
           </div>
@@ -81,7 +88,8 @@ const primaryMethod = item.installMethods[0];
             <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.85rem;">
               <span class="mp-badge">{getCategoryLabel(item.category)}</span>
               <span class="mp-badge">{item.language}</span>
-              <span class="mp-badge mp-mono">v{item.version}</span>
+              <span class="mp-badge mp-mono" id="detail-version-badge">v{item.version}</span>
+              <span class="mp-badge" id="detail-stars-badge" style="display: none;">★ 0</span>
               <span class="mp-badge">{item.license}</span>
               {item.isPrivate && (
                 <span class="mp-badge">
@@ -94,7 +102,7 @@ const primaryMethod = item.installMethods[0];
             <h1 style="margin: 0 0 0.5rem; font-size: clamp(1.75rem, 3.5vw, 2.3rem); font-weight: 800; letter-spacing: -0.03em;">
               {item.name}
             </h1>
-            <p style="margin: 0 0 1.35rem; color: var(--mp-muted); font-size: 0.95rem;">
+            <p id="detail-description" style="margin: 0 0 1.35rem; color: var(--mp-muted); font-size: 0.95rem;">
               {item.description}
             </p>
 
@@ -176,12 +184,24 @@ const primaryMethod = item.installMethods[0];
           </div>
         </div>
       </div>
+
+      <div class="mp-panel" style="margin-top: 1.5rem;">
+        <div class="flex items-center justify-between gap-2" style="margin-bottom: 1rem;">
+          <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Documentation (Live from GitHub README)</h2>
+          <span id="detail-readme-source" class="mp-badge mp-mono">Syncing README...</span>
+        </div>
+        <div id="detail-readme-docs" class="mp-readme-body" style="color: var(--mp-muted); font-size: 0.92rem; line-height: 1.65; overflow-x: auto;">
+          <p style="color: var(--mp-subtle);">Loading live documentation from GitHub...</p>
+        </div>
+      </div>
     </div>
   </section>
 </BaseLayout>
 
 <script>
   import { fetchAllPackageStats, recordPackageDownload } from '../../lib/statsClient';
+  import { fetchProjectDetail } from '../../lib/marketplaceApi';
+  import { renderReadmeHtml } from '../../lib/readmeRenderer';
 
   const tabBtns = document.querySelectorAll<HTMLButtonElement>('.install-tab-btn');
   const cmdDisplay = document.getElementById('active-install-cmd');
@@ -234,6 +254,40 @@ const primaryMethod = item.installMethods[0];
       if (totalEl) totalEl.textContent = pkg.total.toLocaleString();
       const latest = pkg.weekly.at(-1)?.count ?? 0;
       if (weeklyEl) weeklyEl.textContent = latest.toLocaleString();
+    });
+
+    fetchProjectDetail(pageSlug).then(async (detail) => {
+      const readmeEl = document.getElementById('detail-readme-docs');
+      const sourceEl = document.getElementById('detail-readme-source');
+      if (!detail) {
+        if (sourceEl) sourceEl.textContent = 'Fallback';
+        if (readmeEl) readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">README unavailable offline.</p>';
+        return;
+      }
+
+      const descEl = document.getElementById('detail-description');
+      if (descEl && detail.project.description) {
+        descEl.textContent = detail.project.description;
+      }
+
+      const verEl = document.getElementById('detail-version-badge');
+      if (verEl && detail.project.version) {
+        verEl.textContent = `v${detail.project.version}`;
+      }
+
+      const starsEl = document.getElementById('detail-stars-badge');
+      if (starsEl && detail.project.github.stars > 0) {
+        starsEl.textContent = `★ ${detail.project.github.stars.toLocaleString()}`;
+        starsEl.style.display = 'inline-flex';
+      }
+
+      if (detail.readmeMarkdown && readmeEl) {
+        readmeEl.innerHTML = await renderReadmeHtml(detail.readmeMarkdown);
+        if (sourceEl) sourceEl.textContent = `GitHub · ${detail.project.github.defaultBranch}`;
+      } else if (readmeEl) {
+        readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">No README.md found in repository.</p>';
+        if (sourceEl) sourceEl.textContent = 'No README';
+      }
     });
   }
 </script>
