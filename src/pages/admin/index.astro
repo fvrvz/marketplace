@@ -232,7 +232,7 @@ import { ChevronDown, Copy, Terminal } from '@lucide/astro';
                 id="admin-proj-search"
                 type="search"
                 class="mp-control"
-                style="width: 220px; min-height: 34px;"
+                style="width: min(100%, 240px); min-height: 34px;"
                 placeholder="Filter projects..."
               />
               <button id="admin-show-deleted-switch" type="button" role="switch" aria-checked="false" class="mp-switch" style="font-size: 0.78rem;">
@@ -282,21 +282,21 @@ import { ChevronDown, Copy, Terminal } from '@lucide/astro';
               Run the Rust-powered <code class="mp-mono">fvrvz-market</code> CLI inside any project folder to auto-detect <code class="mp-mono">package.json</code>, <code class="mp-mono">Cargo.toml</code>, <code class="mp-mono">go.mod</code>, or <code class="mp-mono">pubspec.yaml</code> and publish directly:
             </p>
             <div style="display: flex; flex-direction: column; gap: 0.6rem;">
-              <div class="mp-install-box" style="justify-content: space-between;">
-                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli login --token &lt;ADMIN_API_KEY&gt;</code>
-                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli login --token " style="height: 28px; font-size: 0.72rem;">
+              <div class="mp-install-box" style="justify-content: space-between; gap: 0.5rem;">
+                <code class="mp-mono" style="font-size: 0.78rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">npx @fvrvz/marketplace-cli login --token &lt;ADMIN_API_KEY&gt;</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli login --token " style="height: 28px; font-size: 0.72rem; flex-shrink: 0;">
                   <Copy size={12} /> Copy
                 </button>
               </div>
-              <div class="mp-install-box" style="justify-content: space-between;">
-                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli publish</code>
-                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish" style="height: 28px; font-size: 0.72rem;">
+              <div class="mp-install-box" style="justify-content: space-between; gap: 0.5rem;">
+                <code class="mp-mono" style="font-size: 0.78rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">npx @fvrvz/marketplace-cli publish</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish" style="height: 28px; font-size: 0.72rem; flex-shrink: 0;">
                   <Copy size={12} /> Copy
                 </button>
               </div>
-              <div class="mp-install-box" style="justify-content: space-between;">
-                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli publish --yes --featured</code>
-                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish --yes --featured" style="height: 28px; font-size: 0.72rem;">
+              <div class="mp-install-box" style="justify-content: space-between; gap: 0.5rem;">
+                <code class="mp-mono" style="font-size: 0.78rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;">npx @fvrvz/marketplace-cli publish --yes --featured</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish --yes --featured" style="height: 28px; font-size: 0.72rem; flex-shrink: 0;">
                   <Copy size={12} /> Copy
                 </button>
               </div>

@@ -641,9 +641,31 @@ kbd,
 /* Custom Form & Admin UI Components */
 .mp-admin-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
   gap: 0.9rem;
   margin-bottom: 1.25rem;
+}
+
+.mp-install-method-row {
+  display: grid;
+  grid-template-columns: 140px 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .mp-install-method-row {
+    grid-template-columns: 1fr auto;
+  }
+  .mp-install-method-row .mp-install-label-input {
+    grid-column: 1 / -1;
+  }
+  .mp-segmented {
+    flex-wrap: wrap;
+  }
+  #admin-app-shell .mp-panel {
+    padding: 1rem;
+  }
 }
 
 .mp-admin-chart-grid {
