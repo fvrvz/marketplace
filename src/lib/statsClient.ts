@@ -1,4 +1,10 @@
 import type { WeeklyDownloadPoint } from '../data/registry';
+import {
+  clearPersistedCache,
+  marketplaceQueryClient,
+  readPersistedCache,
+  writePersistedCache,
+} from './queryClient';
 
 export interface LivePackageStats {
   readonly total: number;
@@ -25,14 +31,25 @@ export function getApiBaseUrl(): string {
 }
 
 export async function fetchAllPackageStats(): Promise<Record<string, LivePackageStats> | null> {
+  const cached = readPersistedCache<Record<string, LivePackageStats>>('stats:all', 60_000);
+  if (cached) return cached;
+
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/stats`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
+    return await marketplaceQueryClient.fetchQuery({
+      queryKey: ['stats', 'all'],
+      staleTime: 60_000,
+      queryFn: async () => {
+        const res = await fetch(`${getApiBaseUrl()}/api/stats`, {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error('Stats fetch failed');
+        const data = (await res.json()) as AllStatsResponse;
+        const stats = data.stats ?? {};
+        writePersistedCache('stats:all', stats);
+        return stats;
+      },
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as AllStatsResponse;
-    return data.stats ?? null;
   } catch {
     return null;
   }
@@ -46,6 +63,9 @@ export async function recordPackageDownload(slug: string): Promise<LivePackageSt
     });
     if (!res.ok) return null;
     const data = (await res.json()) as SingleStatsResponse;
+    clearPersistedCache('stats:');
+    clearPersistedCache('projects:');
+    await marketplaceQueryClient.invalidateQueries({ queryKey: ['stats'] });
     return data.stats ?? null;
   } catch {
     return null;

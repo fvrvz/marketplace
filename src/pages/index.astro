@@ -329,6 +329,13 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
       } else {
         const countEl = existing.querySelector<HTMLElement>(`[data-download-count="${p.slug}"]`);
         if (countEl && p.stats.total > 0) countEl.textContent = p.stats.total.toLocaleString();
+        const imgEl = existing.querySelector<HTMLImageElement>('.mp-card-media img');
+        if (imgEl && p.visuals.primary && imgEl.src !== p.visuals.primary) {
+          imgEl.dataset.fallback = p.visuals.fallback;
+          imgEl.src = p.visuals.primary;
+        }
+        const descEl = existing.querySelector<HTMLElement>('.mp-card-desc');
+        if (descEl && p.tagline) descEl.textContent = p.tagline;
       }
     }
     applyFilters();

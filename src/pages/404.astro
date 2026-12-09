@@ -38,7 +38,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       const p = detail.project;
       const readmeHtml = detail.readmeMarkdown
-        ? await renderReadmeHtml(detail.readmeMarkdown)
+        ? await renderReadmeHtml(detail.readmeMarkdown, {
+            repo: p.github.repo,
+            branch: p.github.defaultBranch,
+          })
         : '<p style="color: var(--mp-subtle);">No README.md available.</p>';
 
       document.title = `${p.name} — fvrvz.market`;
