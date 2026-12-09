@@ -6,7 +6,9 @@ import * as schema from '../db/schema';
 import { contactMessages, packageStats, weeklyDownloads } from '../db/schema';
 import type { HonoEnv } from '../types';
 import { getProjectDetail, listProjects } from '../services/project.service';
+import { renderProjectPreviewSvg } from '../services/github.service';
 import { ensureSeededProjects } from '../services/seed.service';
+import { githubCache, projects } from '../db/schema';
 
 const ContactSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
@@ -53,8 +55,46 @@ publicRoutes.get('/health', (c) => c.json({ ok: true, service: 'marketplace-api'
 publicRoutes.get('/projects', async (c) => {
   const db = drizzle(c.env.marketplace_db, { schema });
   await ensureSeededProjects(db);
-  const items = await listProjects(db);
-  return c.json({ projects: items });
+  const page = Number(c.req.query('page') ?? 1);
+  const limit = Number(c.req.query('limit') ?? 50);
+  const result = await listProjects(db, {
+    page: Number.isFinite(page) ? page : 1,
+    limit: Number.isFinite(limit) ? limit : 50,
+    q: c.req.query('q'),
+    category: c.req.query('category'),
+    status: c.req.query('status'),
+  });
+  c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+  return c.json(result);
+});
+
+publicRoutes.get('/projects/:slug/preview.svg', async (c) => {
+  const slug = c.req.param('slug');
+  const db = drizzle(c.env.marketplace_db, { schema });
+  await ensureSeededProjects(db);
+  const row = await db.select().from(projects).where(eq(projects.slug, slug)).get();
+  const gh = row
+    ? await db
+        .select()
+        .from(githubCache)
+        .where(eq(githubCache.repo, row.githubUrl.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '')))
+        .get()
+    : undefined;
+
+  const svg = renderProjectPreviewSvg({
+    name: row?.name ?? slug,
+    tagline: row?.tagline ?? 'Open-source project by Faraaz Khan',
+    category: row?.category ?? 'project',
+    language: row?.language ?? 'TypeScript',
+    version: gh?.latestTag?.replace(/^v/i, '') || row?.version || '1.0.0',
+    accentColor: row?.accentColor ?? '#3b82f6',
+    stars: gh?.stars ?? 0,
+  });
+
+  return c.body(svg, 200, {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=86400, stale-while-revalidate=604800',
+  });
 });
 
 publicRoutes.get('/projects/:slug', async (c) => {
@@ -65,6 +105,9 @@ publicRoutes.get('/projects/:slug', async (c) => {
   const detail = await getProjectDetail(db, slug, c.env.GITHUB_TOKEN, forceRefresh);
   if (!detail) {
     return c.json({ error: 'Project not found' }, 404);
+  }
+  if (!forceRefresh) {
+    c.header('Cache-Control', 'public, max-age=120, stale-while-revalidate=3600');
   }
   return c.json(detail);
 });

@@ -19,7 +19,7 @@ interface Props {
 const { item } = Astro.props;
 const latestWeek = item.fallbackDownloads.weekly.at(-1)?.count ?? 0;
 const primaryMethod = item.installMethods[0];
-const visuals = buildDynamicVisuals(item.links.landingPage, item.links.github);
+const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github);
 ---
 
 <BaseLayout title={`${item.name} — fvrvz.market`} description={item.tagline}>
@@ -203,91 +203,102 @@ const visuals = buildDynamicVisuals(item.links.landingPage, item.links.github);
   import { fetchProjectDetail } from '../../lib/marketplaceApi';
   import { renderReadmeHtml } from '../../lib/readmeRenderer';
 
-  const tabBtns = document.querySelectorAll<HTMLButtonElement>('.install-tab-btn');
-  const cmdDisplay = document.getElementById('active-install-cmd');
-  const copyBtn = document.getElementById('detail-copy-btn') as HTMLButtonElement | null;
-  const totalEl = document.getElementById('detail-total-downloads');
-  const weeklyEl = document.getElementById('detail-weekly-downloads');
-  const chartWrap = document.querySelector<HTMLElement>('[data-chart-slug]');
-  const pageSlug = chartWrap?.dataset.chartSlug ?? '';
+  const initDetailPage = (): void => {
+    const tabBtns = document.querySelectorAll<HTMLButtonElement>('.install-tab-btn');
+    const cmdDisplay = document.getElementById('active-install-cmd');
+    const copyBtn = document.getElementById('detail-copy-btn') as HTMLButtonElement | null;
+    const totalEl = document.getElementById('detail-total-downloads');
+    const weeklyEl = document.getElementById('detail-weekly-downloads');
+    const chartWrap = document.querySelector<HTMLElement>('[data-chart-slug]');
+    const pageSlug = chartWrap?.dataset.chartSlug ?? '';
 
-  tabBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cmd = btn.dataset.command ?? '';
-      tabBtns.forEach((b) => b.setAttribute('data-active', String(b === btn)));
-      if (cmdDisplay) cmdDisplay.textContent = `$ ${cmd}`;
-      if (copyBtn) copyBtn.dataset.command = cmd;
+    if (!chartWrap) return;
+
+    tabBtns.forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const cmd = btn.dataset.command ?? '';
+        tabBtns.forEach((b) => b.setAttribute('data-active', String(b === btn)));
+        if (cmdDisplay) cmdDisplay.textContent = `$ ${cmd}`;
+        if (copyBtn) copyBtn.dataset.command = cmd;
+      });
     });
-  });
 
-  copyBtn?.addEventListener('click', async () => {
-    const cmd = copyBtn.dataset.command ?? '';
-    const slug = copyBtn.dataset.slug ?? '';
-    if (!cmd) return;
+    if (copyBtn && copyBtn.dataset.bound !== '1') {
+      copyBtn.dataset.bound = '1';
+      copyBtn.addEventListener('click', async () => {
+        const cmd = copyBtn.dataset.command ?? '';
+        const slug = copyBtn.dataset.slug ?? '';
+        if (!cmd) return;
 
-    await navigator.clipboard.writeText(cmd);
-    const copyIcon = copyBtn.querySelector<HTMLElement>('.icon-copy');
-    const checkIcon = copyBtn.querySelector<HTMLElement>('.icon-check');
-    if (copyIcon && checkIcon) {
-      copyIcon.style.display = 'none';
-      checkIcon.style.display = 'inline-flex';
-      setTimeout(() => {
-        copyIcon.style.display = 'inline-flex';
-        checkIcon.style.display = 'none';
-      }, 1500);
+        await navigator.clipboard.writeText(cmd);
+        const copyIcon = copyBtn.querySelector<HTMLElement>('.icon-copy');
+        const checkIcon = copyBtn.querySelector<HTMLElement>('.icon-check');
+        if (copyIcon && checkIcon) {
+          copyIcon.style.display = 'none';
+          checkIcon.style.display = 'inline-flex';
+          setTimeout(() => {
+            copyIcon.style.display = 'inline-flex';
+            checkIcon.style.display = 'none';
+          }, 1500);
+        }
+
+        if (slug) {
+          const updated = await recordPackageDownload(slug);
+          if (updated) {
+            if (totalEl) totalEl.textContent = updated.total.toLocaleString();
+            const latest = updated.weekly.at(-1)?.count ?? 0;
+            if (weeklyEl) weeklyEl.textContent = latest.toLocaleString();
+          }
+        }
+      });
     }
 
-    if (slug) {
-      const updated = await recordPackageDownload(slug);
-      if (updated) {
-        if (totalEl) totalEl.textContent = updated.total.toLocaleString();
-        const latest = updated.weekly.at(-1)?.count ?? 0;
+    if (pageSlug) {
+      fetchAllPackageStats().then((stats) => {
+        const pkg = stats?.[pageSlug];
+        if (!pkg) return;
+        if (totalEl) totalEl.textContent = pkg.total.toLocaleString();
+        const latest = pkg.weekly.at(-1)?.count ?? 0;
         if (weeklyEl) weeklyEl.textContent = latest.toLocaleString();
-      }
+      });
+
+      fetchProjectDetail(pageSlug).then(async (detail) => {
+        const readmeEl = document.getElementById('detail-readme-docs');
+        const sourceEl = document.getElementById('detail-readme-source');
+        if (!detail) {
+          if (sourceEl) sourceEl.textContent = 'Fallback';
+          if (readmeEl) readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">README unavailable offline.</p>';
+          return;
+        }
+
+        const descEl = document.getElementById('detail-description');
+        if (descEl && detail.project.description) {
+          descEl.textContent = detail.project.description;
+        }
+
+        const verEl = document.getElementById('detail-version-badge');
+        if (verEl && detail.project.version) {
+          verEl.textContent = `v${detail.project.version}`;
+        }
+
+        const starsEl = document.getElementById('detail-stars-badge');
+        if (starsEl && detail.project.github.stars > 0) {
+          starsEl.textContent = `★ ${detail.project.github.stars.toLocaleString()}`;
+          starsEl.style.display = 'inline-flex';
+        }
+
+        if (detail.readmeMarkdown && readmeEl) {
+          readmeEl.innerHTML = await renderReadmeHtml(detail.readmeMarkdown);
+          if (sourceEl) sourceEl.textContent = `GitHub · ${detail.project.github.defaultBranch}`;
+        } else if (readmeEl) {
+          readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">No README.md found in repository.</p>';
+          if (sourceEl) sourceEl.textContent = 'No README';
+        }
+      });
     }
-  });
+  };
 
-  if (pageSlug) {
-    fetchAllPackageStats().then((stats) => {
-      const pkg = stats?.[pageSlug];
-      if (!pkg) return;
-      if (totalEl) totalEl.textContent = pkg.total.toLocaleString();
-      const latest = pkg.weekly.at(-1)?.count ?? 0;
-      if (weeklyEl) weeklyEl.textContent = latest.toLocaleString();
-    });
-
-    fetchProjectDetail(pageSlug).then(async (detail) => {
-      const readmeEl = document.getElementById('detail-readme-docs');
-      const sourceEl = document.getElementById('detail-readme-source');
-      if (!detail) {
-        if (sourceEl) sourceEl.textContent = 'Fallback';
-        if (readmeEl) readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">README unavailable offline.</p>';
-        return;
-      }
-
-      const descEl = document.getElementById('detail-description');
-      if (descEl && detail.project.description) {
-        descEl.textContent = detail.project.description;
-      }
-
-      const verEl = document.getElementById('detail-version-badge');
-      if (verEl && detail.project.version) {
-        verEl.textContent = `v${detail.project.version}`;
-      }
-
-      const starsEl = document.getElementById('detail-stars-badge');
-      if (starsEl && detail.project.github.stars > 0) {
-        starsEl.textContent = `★ ${detail.project.github.stars.toLocaleString()}`;
-        starsEl.style.display = 'inline-flex';
-      }
-
-      if (detail.readmeMarkdown && readmeEl) {
-        readmeEl.innerHTML = await renderReadmeHtml(detail.readmeMarkdown);
-        if (sourceEl) sourceEl.textContent = `GitHub · ${detail.project.github.defaultBranch}`;
-      } else if (readmeEl) {
-        readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">No README.md found in repository.</p>';
-        if (sourceEl) sourceEl.textContent = 'No README';
-      }
-    });
-  }
+  document.addEventListener('astro:page-load', initDetailPage);
 </script>
