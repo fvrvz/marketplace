@@ -108,20 +108,35 @@ export function parseGithubRepo(githubUrl: string): string | null {
   }
 }
 
+export interface PaginationMeta {
+  readonly page: number;
+  readonly limit: number;
+  readonly total: number;
+  readonly totalPages: number;
+}
+
+export interface ProjectQueryOptions {
+  readonly page?: number;
+  readonly limit?: number;
+  readonly q?: string;
+  readonly category?: string;
+  readonly status?: string;
+}
+
 export function buildDynamicVisuals(
+  slug: string,
   landingPage: string | undefined,
-  githubUrl: string,
+  _githubUrl?: string,
 ): { primary: string; fallback: string } {
-  const repo = parseGithubRepo(githubUrl);
-  const ghOg = repo ? `https://opengraph.githubassets.com/1/${repo}` : '/favicon.svg';
+  const previewSvg = `${getApiBaseUrl()}/api/projects/${encodeURIComponent(slug)}/preview.svg`;
   const cleanLanding = landingPage?.trim();
   if (cleanLanding && /^https?:\/\//i.test(cleanLanding)) {
     return {
       primary: `https://s0.wp.com/mshots/v1/${encodeURIComponent(cleanLanding)}?w=1200&h=750`,
-      fallback: ghOg,
+      fallback: previewSvg,
     };
   }
-  return { primary: ghOg, fallback: '/favicon.svg' };
+  return { primary: previewSvg, fallback: '/favicon.svg' };
 }
 
 function adminHeaders(token?: string): Record<string, string> {
@@ -135,14 +150,30 @@ function adminHeaders(token?: string): Record<string, string> {
   return headers;
 }
 
-export async function fetchProjects(): Promise<LiveProjectDto[] | null> {
+function buildQueryString(opts: ProjectQueryOptions = {}): string {
+  const params = new URLSearchParams();
+  if (opts.page) params.set('page', String(opts.page));
+  if (opts.limit) params.set('limit', String(opts.limit));
+  if (opts.q?.trim()) params.set('q', opts.q.trim());
+  if (opts.category && opts.category !== 'all') params.set('category', opts.category);
+  if (opts.status && opts.status !== 'all') params.set('status', opts.status);
+  const s = params.toString();
+  return s ? `?${s}` : '';
+}
+
+export async function fetchProjects(
+  opts: ProjectQueryOptions = {},
+): Promise<{ projects: LiveProjectDto[]; pagination: PaginationMeta } | null> {
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/projects`, {
+    const res = await fetch(`${getApiBaseUrl()}/api/projects${buildQueryString(opts)}`, {
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { projects?: LiveProjectDto[] };
-    return data.projects ?? null;
+    const data = (await res.json()) as { projects?: LiveProjectDto[]; pagination?: PaginationMeta };
+    return {
+      projects: data.projects ?? [],
+      pagination: data.pagination ?? { page: 1, limit: 50, total: (data.projects ?? []).length, totalPages: 1 },
+    };
   } catch {
     return null;
   }
@@ -193,15 +224,21 @@ export async function fetchAnalyticsSummary(token?: string): Promise<AnalyticsSu
   }
 }
 
-export async function fetchAdminProjects(token?: string): Promise<LiveProjectDto[] | null> {
+export async function fetchAdminProjects(
+  opts: ProjectQueryOptions = {},
+  token?: string,
+): Promise<{ projects: LiveProjectDto[]; pagination: PaginationMeta } | null> {
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/admin/projects`, {
+    const res = await fetch(`${getApiBaseUrl()}/api/admin/projects${buildQueryString(opts)}`, {
       headers: adminHeaders(token),
       credentials: 'include',
     });
     if (!res.ok) return null;
-    const data = (await res.json()) as { projects?: LiveProjectDto[] };
-    return data.projects ?? null;
+    const data = (await res.json()) as { projects?: LiveProjectDto[]; pagination?: PaginationMeta };
+    return {
+      projects: data.projects ?? [],
+      pagination: data.pagination ?? { page: 1, limit: 10, total: (data.projects ?? []).length, totalPages: 1 },
+    };
   } catch {
     return null;
   }

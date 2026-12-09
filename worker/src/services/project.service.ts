@@ -13,9 +13,28 @@ function safeParseJson<T>(raw: string, fallback: T): T {
   }
 }
 
+export interface ProjectQueryParams {
+  readonly page?: number;
+  readonly limit?: number;
+  readonly q?: string;
+  readonly category?: string;
+  readonly status?: string;
+}
+
+export interface PaginatedProjectsResult {
+  readonly projects: ProjectDto[];
+  readonly pagination: {
+    readonly page: number;
+    readonly limit: number;
+    readonly total: number;
+    readonly totalPages: number;
+  };
+}
+
 export async function listProjects(
   db: DrizzleD1Database<typeof schema>,
-): Promise<ProjectDto[]> {
+  query: ProjectQueryParams = {},
+): Promise<PaginatedProjectsResult> {
   const [projectRows, statRows, weeklyRows, ghRows] = await Promise.all([
     db.select().from(projects).orderBy(desc(projects.featured), asc(projects.name)),
     db.select().from(packageStats),
@@ -32,7 +51,7 @@ export async function listProjects(
   }
   const ghMap = new Map(ghRows.map((g) => [g.repo, g]));
 
-  return projectRows.map((row) => {
+  const allMapped: ProjectDto[] = projectRows.map((row) => {
     const repo = parseGithubRepo(row.githubUrl);
     const gh = repo ? ghMap.get(repo) : undefined;
     const ghDesc = gh?.description?.trim();
@@ -63,7 +82,7 @@ export async function listProjects(
         github: row.githubUrl,
         ...(row.docsUrl ? { docs: row.docsUrl } : {}),
       },
-      visuals: buildVisualUrls(row.landingPage, row.githubUrl),
+      visuals: buildVisualUrls(row.slug, row.landingPage),
       github: {
         repo,
         stars: gh?.stars ?? 0,
@@ -79,6 +98,31 @@ export async function listProjects(
       updatedAt: row.updatedAt,
     };
   });
+
+  const q = query.q?.trim().toLowerCase() ?? '';
+  const category = query.category?.trim().toLowerCase() ?? '';
+  const status = query.status?.trim().toLowerCase() ?? '';
+
+  const filtered = allMapped.filter((p) => {
+    if (category && category !== 'all' && p.category.toLowerCase() !== category) return false;
+    if (status && status !== 'all' && p.status.toLowerCase() !== status) return false;
+    if (q) {
+      const hay = `${p.slug} ${p.name} ${p.tagline} ${p.language} ${p.ecosystem} ${p.tags.join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const limit = Math.min(Math.max(1, query.limit ?? 50), 100);
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.min(Math.max(1, query.page ?? 1), totalPages);
+  const offset = (page - 1) * limit;
+
+  return {
+    projects: filtered.slice(offset, offset + limit),
+    pagination: { page, limit, total, totalPages },
+  };
 }
 
 export async function getProjectDetail(
@@ -130,7 +174,7 @@ export async function getProjectDetail(
         github: row.githubUrl,
         ...(row.docsUrl ? { docs: row.docsUrl } : {}),
       },
-      visuals: buildVisualUrls(row.landingPage, row.githubUrl),
+      visuals: buildVisualUrls(row.slug, row.landingPage),
       github: {
         repo,
         stars: gh?.stars ?? 0,
