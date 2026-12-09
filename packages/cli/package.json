@@ -1,0 +1,26 @@
+{
+  "name": "@fvrvz/marketplace-cli",
+  "version": "1.0.0",
+  "description": "Rust-powered CLI to publish projects and packages from any directory to fvrvz.market",
+  "type": "module",
+  "bin": {
+    "fvrvz-market": "./bin/fvrvz-market.js",
+    "marketplace-cli": "./bin/fvrvz-market.js"
+  },
+  "files": [
+    "bin/",
+    "Cargo.toml",
+    "src/"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "scripts": {
+    "build": "cargo build --release",
+    "check": "cargo check"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT"
+}

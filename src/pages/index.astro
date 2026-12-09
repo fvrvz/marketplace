@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import AboutDeveloper from '../components/AboutDeveloper.astro';
 import ContactSection from '../components/ContactSection.astro';
 import { MARKETPLACE_ITEMS, getCategoryLabel } from '../data/registry';
+import { buildDynamicVisuals } from '../lib/marketplaceApi';
 import { Search, Copy, Check, ArrowUpRight, ArrowRight, Download, Lock } from '@lucide/astro';
 
 const totalFallbackDownloads = MARKETPLACE_ITEMS.reduce(
@@ -82,6 +83,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
       <div id="catalog-grid" class="mp-grid">
         {MARKETPLACE_ITEMS.map((item) => {
           const primaryInstall = item.installMethods[0];
+          const visuals = buildDynamicVisuals(item.links.landingPage, item.links.github);
 
           return (
             <article
@@ -92,7 +94,14 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
               data-search={`${item.name} ${item.tagline} ${item.language} ${item.ecosystem} ${item.tags.join(' ')}`.toLowerCase()}
             >
               <a href={`/item/${item.slug}`} class="mp-card-media" aria-label={`View ${item.name} details`}>
-                <img src={item.screenshot} alt={`${item.name} preview`} loading="lazy" />
+                <img
+                  src={visuals.primary}
+                  data-fallback={visuals.fallback}
+                  alt={`${item.name} preview`}
+                  loading="lazy"
+                  decoding="async"
+                  onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
+                />
                 <div class="mp-card-float">
                   <span class="mp-chip">{getCategoryLabel(item.category)}</span>
                   <span class="mp-chip">
@@ -170,16 +179,18 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
 
 <script>
   import { fetchAllPackageStats, recordPackageDownload } from '../lib/statsClient';
+  import { fetchProjects, type LiveProjectDto } from '../lib/marketplaceApi';
 
   const searchInput = document.getElementById('catalog-search') as HTMLInputElement | null;
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
-  const cards = document.querySelectorAll<HTMLElement>('#catalog-grid [data-slug]');
+  const catalogGrid = document.getElementById('catalog-grid');
   const emptyState = document.getElementById('catalog-empty');
 
   let activeFilter = 'all';
 
   const applyFilters = (): void => {
     const query = (searchInput?.value ?? '').trim().toLowerCase();
+    const cards = document.querySelectorAll<HTMLElement>('#catalog-grid [data-slug]');
     let visibleCount = 0;
 
     cards.forEach((card) => {
@@ -263,5 +274,62 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
     if (heroTotal && grandTotal > 0) {
       heroTotal.textContent = grandTotal.toLocaleString();
     }
+  });
+
+  const escapeHtml = (val: string): string =>
+    val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  const createDynamicCard = (p: LiveProjectDto): HTMLElement => {
+    const article = document.createElement('article');
+    article.className = 'mp-card';
+    article.dataset.slug = p.slug;
+    article.dataset.category = p.category;
+    article.dataset.status = p.status;
+    article.dataset.search = `${p.name} ${p.tagline} ${p.language} ${p.ecosystem} ${p.tags.join(' ')}`.toLowerCase();
+    const cmd = p.installMethods[0]?.command ?? '';
+    article.innerHTML = `
+      <a href="/item/${encodeURIComponent(p.slug)}" class="mp-card-media" aria-label="View ${escapeHtml(p.name)} details">
+        <img src="${escapeHtml(p.visuals.primary)}" data-fallback="${escapeHtml(p.visuals.fallback)}" alt="${escapeHtml(p.name)} preview" loading="lazy" decoding="async" />
+        <div class="mp-card-float">
+          <span class="mp-chip">${escapeHtml(p.category)}</span>
+          <span class="mp-chip">${escapeHtml(p.language)}</span>
+        </div>
+      </a>
+      <div class="mp-card-body">
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="mp-card-title">
+              <a href="/item/${encodeURIComponent(p.slug)}" style="color: inherit; text-decoration: none;">${escapeHtml(p.name)}</a>
+            </h2>
+            <span class="flex items-center gap-1 mp-mono" style="font-size: 0.76rem; color: var(--mp-subtle);">
+              <span data-download-count="${escapeHtml(p.slug)}">${p.stats.total.toLocaleString()}</span>
+            </span>
+          </div>
+          <p class="mp-card-desc">${escapeHtml(p.tagline)}</p>
+        </div>
+        ${cmd ? `<div class="mp-install-box"><code class="mp-mono" style="font-size:0.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(cmd)}</code></div>` : ''}
+      </div>`;
+    const img = article.querySelector('img');
+    img?.addEventListener('error', () => {
+      if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+        img.src = img.dataset.fallback;
+        img.dataset.fallback = '/favicon.svg';
+      }
+    });
+    return article;
+  };
+
+  fetchProjects().then((projects) => {
+    if (!projects || !catalogGrid) return;
+    for (const p of projects) {
+      const existing = catalogGrid.querySelector<HTMLElement>(`[data-slug="${p.slug}"]`);
+      if (!existing) {
+        catalogGrid.appendChild(createDynamicCard(p));
+      } else {
+        const countEl = existing.querySelector<HTMLElement>(`[data-download-count="${p.slug}"]`);
+        if (countEl && p.stats.total > 0) countEl.textContent = p.stats.total.toLocaleString();
+      }
+    }
+    applyFilters();
   });
 </script>
