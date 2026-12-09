@@ -5,10 +5,13 @@ import {
   fetchAdminMessages,
   fetchAdminProjects,
   fetchAnalyticsSummary,
+  fetchAuditLogs,
   fetchServiceHealth,
+  restoreAdminProject,
   syncAdminProject,
   upsertAdminProject,
   type AnalyticsSummaryResponse,
+  type InstallMethodDto,
   type LiveProjectDto,
   type PaginationMeta,
 } from './marketplaceApi';
@@ -25,6 +28,7 @@ interface TableState {
   limit: number;
   q: string;
   category: string;
+  includeDeleted: boolean;
 }
 
 const tableState: TableState = {
@@ -32,6 +36,7 @@ const tableState: TableState = {
   limit: 8,
   q: '',
   category: 'all',
+  includeDeleted: false,
 };
 
 function getSavedToken(): string {
@@ -212,6 +217,7 @@ function renderRealtimeAndKpis(
 const ICON_SYNC = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`;
 const ICON_EDIT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 const ICON_DELETE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>`;
+const ICON_RESTORE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>`;
 
 function renderProjectsTable(
   projectsList: readonly LiveProjectDto[],
@@ -241,9 +247,9 @@ function renderProjectsTable(
   tbody.innerHTML = projectsList
     .map(
       (p) => `
-      <tr style="border-bottom: 1px solid var(--mp-border);">
+      <tr style="border-bottom: 1px solid var(--mp-border); ${p.deletedAt ? 'opacity: 0.65;' : ''}">
         <td style="padding: 0.75rem 0.6rem;">
-          <div style="font-weight: 700;">${escapeHtml(p.name)}</div>
+          <div style="font-weight: 700;">${escapeHtml(p.name)} ${p.deletedAt ? '<span class="mp-badge" style="color:#ef4444;margin-left:0.35rem;">Deleted</span>' : ''}</div>
           <div class="mp-mono" style="font-size: 0.75rem; color: var(--mp-subtle);">/${escapeHtml(p.slug)} · v${escapeHtml(p.version)}</div>
         </td>
         <td style="padding: 0.75rem 0.6rem; font-size: 0.8rem;">
@@ -259,9 +265,14 @@ function renderProjectsTable(
         </td>
         <td style="padding: 0.75rem 0.6rem; text-align: right;">
           <div class="flex items-center justify-end gap-2">
-            <button type="button" class="mp-icon-btn" data-sync-slug="${escapeHtml(p.slug)}" data-tooltip="Sync GitHub" aria-label="Sync GitHub">${ICON_SYNC}</button>
-            <button type="button" class="mp-icon-btn" data-edit-slug="${escapeHtml(p.slug)}" data-tooltip="Edit project" aria-label="Edit project">${ICON_EDIT}</button>
-            <button type="button" class="mp-icon-btn danger" data-del-slug="${escapeHtml(p.slug)}" data-tooltip="Delete project" aria-label="Delete project">${ICON_DELETE}</button>
+            ${
+              p.deletedAt
+                ? `<button type="button" class="mp-icon-btn" data-restore-slug="${escapeHtml(p.slug)}" data-tooltip="Restore project" aria-label="Restore project">${ICON_RESTORE}</button>
+                   <button type="button" class="mp-icon-btn danger" data-perm-del-slug="${escapeHtml(p.slug)}" data-tooltip="Delete permanently" aria-label="Delete permanently">${ICON_DELETE}</button>`
+                : `<button type="button" class="mp-icon-btn" data-sync-slug="${escapeHtml(p.slug)}" data-tooltip="Sync GitHub" aria-label="Sync GitHub">${ICON_SYNC}</button>
+                   <button type="button" class="mp-icon-btn" data-edit-slug="${escapeHtml(p.slug)}" data-tooltip="Edit project" aria-label="Edit project">${ICON_EDIT}</button>
+                   <button type="button" class="mp-icon-btn danger" data-del-slug="${escapeHtml(p.slug)}" data-tooltip="Move to trash" aria-label="Move to trash">${ICON_DELETE}</button>`
+            }
           </div>
         </td>
       </tr>`,
@@ -290,8 +301,26 @@ function renderProjectsTable(
   tbody.querySelectorAll<HTMLButtonElement>('[data-del-slug]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const slug = btn.dataset.delSlug;
-      if (!slug || !window.confirm(`Delete project "${slug}"?`)) return;
-      await deleteAdminProject(slug, token);
+      if (!slug || !window.confirm(`Move "${slug}" to trash?`)) return;
+      await deleteAdminProject(slug, token, false);
+      await onReloadProjects();
+    });
+  });
+
+  tbody.querySelectorAll<HTMLButtonElement>('[data-restore-slug]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const slug = btn.dataset.restoreSlug;
+      if (!slug) return;
+      await restoreAdminProject(slug, token);
+      await onReloadProjects();
+    });
+  });
+
+  tbody.querySelectorAll<HTMLButtonElement>('[data-perm-del-slug]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const slug = btn.dataset.permDelSlug;
+      if (!slug || !window.confirm(`Permanently delete "${slug}"? This cannot be undone.`)) return;
+      await deleteAdminProject(slug, token, true);
       await onReloadProjects();
     });
   });
@@ -358,6 +387,47 @@ function initCustomControls(): void {
   });
 }
 
+function renderInstallMethodRows(methods: readonly InstallMethodDto[]): void {
+  const list = document.getElementById('install-methods-list');
+  if (!list) return;
+  const rows = methods.length > 0 ? methods : [{ label: 'npm', command: '' }];
+  list.innerHTML = rows
+    .map(
+      (m, idx) => `
+      <div class="mp-install-method-row" style="display: grid; grid-template-columns: 140px 1fr auto; gap: 0.5rem; align-items: center;">
+        <input class="mp-control mp-install-label-input" placeholder="Label (npm)" value="${escapeHtml(m.label)}" />
+        <input class="mp-control mp-mono mp-install-cmd-input" placeholder="Command (npm install ...)" value="${escapeHtml(m.command)}" />
+        <button type="button" class="mp-icon-btn danger mp-remove-install-row" data-row-idx="${idx}" data-tooltip="Remove method" aria-label="Remove method">${ICON_DELETE}</button>
+      </div>`,
+    )
+    .join('');
+
+  list.querySelectorAll<HTMLButtonElement>('.mp-remove-install-row').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const current = readInstallMethodRows();
+      const idx = Number(btn.dataset.rowIdx ?? -1);
+      if (current.length <= 1) {
+        renderInstallMethodRows([{ label: 'npm', command: '' }]);
+      } else {
+        renderInstallMethodRows(current.filter((_, i) => i !== idx));
+      }
+    });
+  });
+}
+
+function readInstallMethodRows(): InstallMethodDto[] {
+  const rows = document.querySelectorAll<HTMLElement>('.mp-install-method-row');
+  const out: InstallMethodDto[] = [];
+  rows.forEach((row) => {
+    const label = row.querySelector<HTMLInputElement>('.mp-install-label-input')?.value.trim() ?? '';
+    const command = row.querySelector<HTMLInputElement>('.mp-install-cmd-input')?.value.trim() ?? '';
+    if (label && command) {
+      out.push({ label, command });
+    }
+  });
+  return out;
+}
+
 function populateProjectForm(p?: LiveProjectDto): void {
   const setVal = (id: string, val: string) => {
     const el = document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
@@ -376,8 +446,7 @@ function populateProjectForm(p?: LiveProjectDto): void {
   setVal('proj-github', p?.links.github ?? '');
   setVal('proj-landing', p?.links.landingPage ?? '');
   setVal('proj-tags', p?.tags.join(', ') ?? '');
-  setVal('proj-install', p?.installMethods[0]?.command ?? '');
-  setVal('proj-install-label', p?.installMethods[0]?.label ?? 'npm');
+  renderInstallMethodRows(p?.installMethods ?? [{ label: 'npm', command: '' }]);
   setSwitchState('proj-featured-switch', Boolean(p?.featured));
   setSwitchState('proj-private-switch', Boolean(p?.isPrivate));
 }
@@ -430,6 +499,7 @@ export async function initAdminDashboard(): Promise<void> {
         limit: tableState.limit,
         q: tableState.q,
         category: tableState.category,
+        includeDeleted: tableState.includeDeleted,
       },
       activeToken,
     );
@@ -447,7 +517,7 @@ export async function initAdminDashboard(): Promise<void> {
   };
 
   const refreshFastData = async (): Promise<void> => {
-    const [summary, projectsRes, messages] = await Promise.all([
+    const [summary, projectsRes, messages, logs] = await Promise.all([
       fetchAnalyticsSummary(activeToken),
       fetchAdminProjects(
         {
@@ -455,16 +525,72 @@ export async function initAdminDashboard(): Promise<void> {
           limit: tableState.limit,
           q: tableState.q,
           category: tableState.category,
+          includeDeleted: tableState.includeDeleted,
         },
         activeToken,
       ),
       fetchAdminMessages(activeToken),
+      fetchAuditLogs(activeToken),
     ]);
 
     if (summary && projectsRes) {
       const totalDownloads = summary.topPackages.reduce((acc, p) => acc + p.downloads, 0);
       renderRealtimeAndKpis(summary, projectsRes.pagination.total, totalDownloads);
       renderCharts(summary);
+
+      const countriesEl = document.getElementById('admin-countries-list');
+      if (countriesEl) {
+        const list = summary.topCountries ?? [];
+        countriesEl.innerHTML =
+          list.length === 0
+            ? '<span style="font-size:0.8rem;color:var(--mp-subtle);">No geo data yet</span>'
+            : list
+                .map(
+                  (c) => `
+                  <div class="flex items-center justify-between" style="font-size:0.8rem;padding:0.35rem 0.55rem;border-radius:6px;background:var(--mp-surface-2);">
+                    <span class="mp-mono">${escapeHtml(c.country)}</span>
+                    <span style="color:var(--mp-muted);">${c.views.toLocaleString()}</span>
+                  </div>`,
+                )
+                .join('');
+      }
+
+      const referrersEl = document.getElementById('admin-referrers-list');
+      if (referrersEl) {
+        const list = summary.topReferrers ?? [];
+        referrersEl.innerHTML =
+          list.length === 0
+            ? '<span style="font-size:0.8rem;color:var(--mp-subtle);">No referrer data yet</span>'
+            : list
+                .map(
+                  (r) => `
+                  <div class="flex items-center justify-between" style="font-size:0.8rem;padding:0.35rem 0.55rem;border-radius:6px;background:var(--mp-surface-2);">
+                    <span class="mp-mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;">${escapeHtml(r.referrer)}</span>
+                    <span style="color:var(--mp-muted);">${r.views.toLocaleString()}</span>
+                  </div>`,
+                )
+                .join('');
+      }
+    }
+
+    const auditEl = document.getElementById('admin-audit-list');
+    if (auditEl) {
+      auditEl.innerHTML =
+        logs.length === 0
+          ? '<p style="color: var(--mp-subtle); font-size: 0.85rem;">No audit events recorded yet.</p>'
+          : logs
+              .map(
+                (l) => `
+              <div class="flex items-center justify-between gap-2" style="padding: 0.45rem 0.65rem; border-radius: 8px; background: var(--mp-surface-2); font-size: 0.78rem;">
+                <div>
+                  <span class="mp-badge" style="margin-right:0.35rem;">${escapeHtml(l.action)}</span>
+                  <strong class="mp-mono">${escapeHtml(l.targetSlug)}</strong>
+                  <span style="color:var(--mp-subtle);margin-left:0.35rem;">${escapeHtml(l.details)}</span>
+                </div>
+                <span class="mp-mono" style="color:var(--mp-subtle);white-space:nowrap;">${escapeHtml(l.createdAt.slice(5, 16).replace('T', ' '))}</span>
+              </div>`,
+              )
+              .join('');
     }
 
     if (projectsRes) {
@@ -520,8 +646,21 @@ export async function initAdminDashboard(): Promise<void> {
   };
 
   // Load core dashboard immediately without blocking on external service pings
+  renderInstallMethodRows([{ label: 'npm', command: '' }]);
   refreshHealthAsync();
   await refreshFastData();
+
+  document.getElementById('add-install-method-btn')?.addEventListener('click', () => {
+    const current = readInstallMethodRows();
+    renderInstallMethodRows([...current, { label: 'pnpm', command: '' }]);
+  });
+
+  document.getElementById('admin-show-deleted-switch')?.addEventListener('click', (e) => {
+    const sw = e.currentTarget as HTMLElement;
+    tableState.includeDeleted = sw.getAttribute('aria-checked') === 'true';
+    tableState.page = 1;
+    void reloadProjectsTable();
+  });
 
   // Real-time table filters & pagination
   const searchEl = document.getElementById('admin-proj-search') as HTMLInputElement | null;
@@ -593,8 +732,7 @@ export async function initAdminDashboard(): Promise<void> {
     const getSwitch = (id: string) =>
       document.getElementById(id)?.getAttribute('aria-checked') === 'true';
 
-    const installCmd = getVal('proj-install');
-    const installLbl = getVal('proj-install-label') || 'npm';
+    const installMethods = readInstallMethodRows();
 
     const payload = {
       slug: getVal('proj-slug'),
@@ -612,7 +750,7 @@ export async function initAdminDashboard(): Promise<void> {
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean),
-      installMethods: installCmd ? [{ label: installLbl, command: installCmd }] : [],
+      installMethods,
       featured: getSwitch('proj-featured-switch'),
       isPrivate: getSwitch('proj-private-switch'),
     };

@@ -4,6 +4,7 @@ import type { HonoEnv } from './types';
 import { publicRoutes } from './routes/public.routes';
 import { analyticsRoutes } from './routes/analytics.routes';
 import { adminRoutes } from './routes/admin.routes';
+import { webhookRoutes } from './routes/webhook.routes';
 
 const app = new Hono<HonoEnv>();
 
@@ -21,6 +22,7 @@ app.use('/api/*', async (c, next) => {
 app.route('/api', publicRoutes);
 app.route('/api/analytics', analyticsRoutes);
 app.route('/api/admin', adminRoutes);
+app.route('/api/webhooks', webhookRoutes);
 
 app.notFound((c) => c.json({ error: 'Not found' }, 404));
 
