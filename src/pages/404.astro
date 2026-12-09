@@ -1,0 +1,80 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Loading Project — fvrvz.market">
+  <section class="mp-section" style="padding-top: 2.5rem;">
+    <div class="mp-container" id="dynamic-route-root">
+      <div class="mp-panel">
+        <p style="margin: 0; color: var(--mp-muted);">Resolving project from marketplace registry...</p>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    import { fetchProjectDetail } from '../lib/marketplaceApi';
+    import { renderReadmeHtml } from '../lib/readmeRenderer';
+
+    const root = document.getElementById('dynamic-route-root');
+    const match = /^\/item\/([a-z0-9-]+)\/?$/i.exec(window.location.pathname);
+    const slug = match?.[1];
+
+    const esc = (v: string): string =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    const run = async (): Promise<void> => {
+      if (!root || !slug) {
+        if (root) {
+          root.innerHTML = '<div class="mp-panel"><h1>Page not found</h1><a href="/" class="mp-btn">Back to Catalog</a></div>';
+        }
+        return;
+      }
+
+      const detail = await fetchProjectDetail(slug);
+      if (!detail) {
+        root.innerHTML = `<div class="mp-panel"><h1>Project "${esc(slug)}" not found</h1><a href="/" class="mp-btn">Back to Catalog</a></div>`;
+        return;
+      }
+
+      const p = detail.project;
+      const readmeHtml = detail.readmeMarkdown
+        ? await renderReadmeHtml(detail.readmeMarkdown)
+        : '<p style="color: var(--mp-subtle);">No README.md available.</p>';
+
+      document.title = `${p.name} — fvrvz.market`;
+      root.innerHTML = `
+        <div class="mp-two-col">
+          <div class="mp-panel" style="padding: 0; overflow: hidden;">
+            <img src="${esc(p.visuals.primary)}" data-fallback="${esc(p.visuals.fallback)}" alt="${esc(p.name)} preview" loading="lazy" decoding="async" style="width: 100%; height: auto; display: block;" />
+          </div>
+          <div class="mp-panel">
+            <div style="display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.8rem;">
+              <span class="mp-badge">${esc(p.category)}</span>
+              <span class="mp-badge">${esc(p.language)}</span>
+              <span class="mp-badge mp-mono">v${esc(p.version)}</span>
+            </div>
+            <h1 style="margin:0 0 0.5rem;">${esc(p.name)}</h1>
+            <p style="color: var(--mp-muted);">${esc(p.description)}</p>
+            <div class="flex flex-wrap gap-2">
+              ${p.links.landingPage ? `<a href="${esc(p.links.landingPage)}" target="_blank" rel="noopener noreferrer" class="mp-btn mp-btn-primary">Visit Live</a>` : ''}
+              <a href="${esc(p.links.github)}" target="_blank" rel="noopener noreferrer" class="mp-btn">View on GitHub</a>
+            </div>
+          </div>
+        </div>
+        <div class="mp-panel" style="margin-top: 1.5rem;">
+          <h2 style="margin: 0 0 1rem; font-size: 1.05rem;">Documentation (Live from GitHub README)</h2>
+          <div class="mp-readme-body" style="color: var(--mp-muted); line-height: 1.65; overflow-x: auto;">${readmeHtml}</div>
+        </div>`;
+
+      const img = root.querySelector('img');
+      img?.addEventListener('error', () => {
+        if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+          img.src = img.dataset.fallback;
+          img.dataset.fallback = '/favicon.svg';
+        }
+      });
+    };
+
+    void run();
+  </script>
+</BaseLayout>
