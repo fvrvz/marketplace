@@ -188,14 +188,12 @@ import { ChevronDown, Copy, Terminal } from '@lucide/astro';
               <input id="proj-landing" type="url" class="mp-control" placeholder="https://..." />
             </div>
 
-            <div class="mp-field">
-              <label class="mp-label" for="proj-install-label">Install Label</label>
-              <input id="proj-install-label" class="mp-control" placeholder="npm, pnpm, go get..." value="npm" />
-            </div>
-
-            <div class="mp-field">
-              <label class="mp-label" for="proj-install">Install Command</label>
-              <input id="proj-install" class="mp-control mp-mono" placeholder="npm install ..." />
+            <div class="mp-field" style="grid-column: 1 / -1;">
+              <div class="flex items-center justify-between gap-2">
+                <span class="mp-label">Install Methods (npm, pnpm, go get, CDN, etc.)</span>
+                <button id="add-install-method-btn" type="button" class="mp-btn" style="height: 28px; font-size: 0.74rem; padding: 0 0.65rem;">+ Add Method</button>
+              </div>
+              <div id="install-methods-list" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
             </div>
 
             <div class="mp-field" style="grid-column: 1 / -1;">
@@ -237,6 +235,10 @@ import { ChevronDown, Copy, Terminal } from '@lucide/astro';
                 style="width: 220px; min-height: 34px;"
                 placeholder="Filter projects..."
               />
+              <button id="admin-show-deleted-switch" type="button" role="switch" aria-checked="false" class="mp-switch" style="font-size: 0.78rem;">
+                <span class="mp-switch-track"><span class="mp-switch-thumb"></span></span>
+                <span>Show Trash</span>
+              </button>
               <div class="mp-segmented" role="tablist">
                 <button type="button" class="mp-seg-btn" data-admin-cat="all" data-active="true">All</button>
                 <button type="button" class="mp-seg-btn" data-admin-cat="package">Packages</button>
@@ -299,6 +301,25 @@ import { ChevronDown, Copy, Terminal } from '@lucide/astro';
                 </button>
               </div>
             </div>
+          </div>
+
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Traffic Sources &amp; Geo</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem;">
+              <div>
+                <div style="font-size: 0.76rem; color: var(--mp-subtle); margin-bottom: 0.5rem; font-weight: 600;">TOP COUNTRIES</div>
+                <div id="admin-countries-list" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
+              </div>
+              <div>
+                <div style="font-size: 0.76rem; color: var(--mp-subtle); margin-bottom: 0.5rem; font-weight: 600;">TOP REFERRERS</div>
+                <div id="admin-referrers-list" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Audit Log</h2>
+            <div id="admin-audit-list" style="display: flex; flex-direction: column; gap: 0.45rem; max-height: 260px; overflow-y: auto;"></div>
           </div>
 
           <div class="mp-panel">

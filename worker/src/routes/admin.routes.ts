@@ -3,7 +3,7 @@ import { desc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { z } from 'zod';
 import * as schema from '../db/schema';
-import { contactMessages, projects } from '../db/schema';
+import { auditLogs, contactMessages, projects } from '../db/schema';
 import type { HonoEnv } from '../types';
 import { requireAdmin } from '../middleware/auth';
 import { getGithubRepoData } from '../services/github.service';
@@ -50,6 +50,22 @@ export const adminRoutes = new Hono<HonoEnv>();
 
 adminRoutes.use('*', requireAdmin);
 
+async function recordAudit(
+  db: ReturnType<typeof drizzle<typeof schema>>,
+  actor: string,
+  action: string,
+  targetSlug: string,
+  details = '',
+): Promise<void> {
+  await db.insert(auditLogs).values({
+    actor,
+    action,
+    targetSlug,
+    details,
+    createdAt: new Date().toISOString(),
+  });
+}
+
 adminRoutes.get('/me', (c) => {
   return c.json({ ok: true, admin: c.get('admin') });
 });
@@ -59,12 +75,14 @@ adminRoutes.get('/projects', async (c) => {
   await ensureSeededProjects(db);
   const page = Number(c.req.query('page') ?? 1);
   const limit = Number(c.req.query('limit') ?? 10);
+  const includeDeleted = c.req.query('includeDeleted') === '1';
   const result = await listProjects(db, {
     page: Number.isFinite(page) ? page : 1,
     limit: Number.isFinite(limit) ? limit : 10,
     q: c.req.query('q'),
     category: c.req.query('category'),
     status: c.req.query('status'),
+    includeDeleted,
   });
   return c.json(result);
 });
@@ -86,6 +104,8 @@ adminRoutes.post('/projects', async (c) => {
   await ensureSeededProjects(db);
   const d = parsed.data;
   const now = new Date().toISOString();
+
+  const existing = await db.select({ slug: projects.slug }).from(projects).where(eq(projects.slug, d.slug)).get();
 
   await db
     .insert(projects)
@@ -110,6 +130,7 @@ adminRoutes.post('/projects', async (c) => {
       landingPage: d.landingPage || null,
       githubUrl: d.githubUrl,
       docsUrl: d.docsUrl || null,
+      deletedAt: null,
       createdAt: now,
       updatedAt: now,
     })
@@ -135,12 +156,20 @@ adminRoutes.post('/projects', async (c) => {
         landingPage: d.landingPage || null,
         githubUrl: d.githubUrl,
         docsUrl: d.docsUrl || null,
+        deletedAt: null,
         updatedAt: now,
       },
     });
 
   // Prime GitHub metadata + README cache immediately
   await getGithubRepoData(db, d.githubUrl, c.env.GITHUB_TOKEN, true);
+  await recordAudit(
+    db,
+    c.get('admin')?.email ?? 'admin',
+    existing ? 'update' : 'create',
+    d.slug,
+    `${d.name} (${d.category})`,
+  );
   const detail = await getProjectDetail(db, d.slug, c.env.GITHUB_TOKEN);
   return c.json({ ok: true, project: detail?.project }, 201);
 });
@@ -152,14 +181,39 @@ adminRoutes.post('/projects/:slug/sync', async (c) => {
   if (!detail) {
     return c.json({ error: 'Project not found' }, 404);
   }
+  await recordAudit(db, c.get('admin')?.email ?? 'admin', 'sync', slug, 'Synced GitHub metadata & README');
   return c.json({ ok: true, project: detail.project });
+});
+
+adminRoutes.post('/projects/:slug/restore', async (c) => {
+  const slug = c.req.param('slug');
+  const db = drizzle(c.env.marketplace_db, { schema });
+  const now = new Date().toISOString();
+  await db.update(projects).set({ deletedAt: null, updatedAt: now }).where(eq(projects.slug, slug));
+  await recordAudit(db, c.get('admin')?.email ?? 'admin', 'restore', slug, 'Restored soft-deleted project');
+  return c.json({ ok: true, slug });
 });
 
 adminRoutes.delete('/projects/:slug', async (c) => {
   const slug = c.req.param('slug');
+  const permanent = c.req.query('permanent') === '1';
   const db = drizzle(c.env.marketplace_db, { schema });
-  await db.delete(projects).where(eq(projects.slug, slug));
-  return c.json({ ok: true, slug });
+  const actor = c.get('admin')?.email ?? 'admin';
+  if (permanent) {
+    await db.delete(projects).where(eq(projects.slug, slug));
+    await recordAudit(db, actor, 'delete-permanent', slug, 'Permanently deleted project');
+  } else {
+    const now = new Date().toISOString();
+    await db.update(projects).set({ deletedAt: now, updatedAt: now }).where(eq(projects.slug, slug));
+    await recordAudit(db, actor, 'soft-delete', slug, 'Moved project to trash');
+  }
+  return c.json({ ok: true, slug, permanent });
+});
+
+adminRoutes.get('/audit-logs', async (c) => {
+  const db = drizzle(c.env.marketplace_db, { schema });
+  const rows = await db.select().from(auditLogs).orderBy(desc(auditLogs.id)).limit(40);
+  return c.json({ logs: rows });
 });
 
 adminRoutes.get('/messages', async (c) => {

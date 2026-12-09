@@ -1,4 +1,4 @@
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import type { DrizzleD1Database } from 'drizzle-orm/d1';
 import * as schema from '../db/schema';
 import { githubCache, packageStats, projects, weeklyDownloads } from '../db/schema';
@@ -19,6 +19,7 @@ export interface ProjectQueryParams {
   readonly q?: string;
   readonly category?: string;
   readonly status?: string;
+  readonly includeDeleted?: boolean;
 }
 
 export interface PaginatedProjectsResult {
@@ -36,7 +37,9 @@ export async function listProjects(
   query: ProjectQueryParams = {},
 ): Promise<PaginatedProjectsResult> {
   const [projectRows, statRows, weeklyRows, ghRows] = await Promise.all([
-    db.select().from(projects).orderBy(desc(projects.featured), asc(projects.name)),
+    query.includeDeleted
+      ? db.select().from(projects).orderBy(desc(projects.featured), asc(projects.name))
+      : db.select().from(projects).where(isNull(projects.deletedAt)).orderBy(desc(projects.featured), asc(projects.name)),
     db.select().from(packageStats),
     db.select().from(weeklyDownloads).orderBy(asc(weeklyDownloads.weekStart)),
     db.select().from(githubCache),
@@ -96,6 +99,7 @@ export async function listProjects(
       },
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      deletedAt: row.deletedAt ?? null,
     };
   });
 
@@ -131,7 +135,11 @@ export async function getProjectDetail(
   githubToken?: string,
   forceRefresh = false,
 ): Promise<{ project: ProjectDto; readmeMarkdown: string | null } | null> {
-  const row = await db.select().from(projects).where(eq(projects.slug, slug)).get();
+  const row = await db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.slug, slug), isNull(projects.deletedAt)))
+    .get();
   if (!row) return null;
 
   const [statRow, weeklyRows, gh] = await Promise.all([

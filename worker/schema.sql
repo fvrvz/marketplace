@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS projects (
   landing_page TEXT,
   github_url TEXT NOT NULL,
   docs_url TEXT,
+  deleted_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -75,5 +76,28 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   email TEXT NOT NULL,
   subject TEXT NOT NULL,
   message TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS country_stats (
+  date TEXT NOT NULL,
+  country TEXT NOT NULL,
+  views INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (date, country)
+);
+
+CREATE TABLE IF NOT EXISTS referrer_stats (
+  date TEXT NOT NULL,
+  referrer TEXT NOT NULL,
+  views INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (date, referrer)
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target_slug TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );

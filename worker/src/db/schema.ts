@@ -21,6 +21,7 @@ export const projects = sqliteTable('projects', {
   landingPage: text('landing_page'),
   githubUrl: text('github_url').notNull(),
   docsUrl: text('docs_url'),
+  deletedAt: text('deleted_at'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
@@ -83,5 +84,34 @@ export const contactMessages = sqliteTable('contact_messages', {
   email: text('email').notNull(),
   subject: text('subject').notNull(),
   message: text('message').notNull(),
+  createdAt: text('created_at').notNull(),
+});
+
+export const countryStats = sqliteTable(
+  'country_stats',
+  {
+    date: text('date').notNull(),
+    country: text('country').notNull(),
+    views: integer('views').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.date, table.country] })],
+);
+
+export const referrerStats = sqliteTable(
+  'referrer_stats',
+  {
+    date: text('date').notNull(),
+    referrer: text('referrer').notNull(),
+    views: integer('views').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.date, table.referrer] })],
+);
+
+export const auditLogs = sqliteTable('audit_logs', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  actor: text('actor').notNull(),
+  action: text('action').notNull(),
+  targetSlug: text('target_slug').notNull(),
+  details: text('details').notNull().default(''),
   createdAt: text('created_at').notNull(),
 });
