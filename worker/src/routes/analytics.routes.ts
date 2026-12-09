@@ -5,8 +5,10 @@ import { z } from 'zod';
 import * as schema from '../db/schema';
 import {
   activeSessions,
+  countryStats,
   dailyAnalytics,
   packageStats,
+  referrerStats,
   visitorDailyDedup,
   weeklyDownloads,
 } from '../db/schema';
@@ -41,6 +43,21 @@ function weekStartFromDate(dateStr: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+function parseReferrerHost(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Direct';
+  try {
+    const url = new URL(trimmed);
+    const host = url.hostname.toLowerCase();
+    if (!host || host === 'marketplace.byfaraaz.com' || host === 'localhost') {
+      return 'Direct';
+    }
+    return host;
+  } catch {
+    return 'Direct';
+  }
+}
+
 export const analyticsRoutes = new Hono<HonoEnv>();
 
 analyticsRoutes.post('/hit', async (c) => {
@@ -56,6 +73,8 @@ analyticsRoutes.post('/hit', async (c) => {
   const date = todayUtc();
   const ip = c.req.header('CF-Connecting-IP') || '0.0.0.0';
   const ua = c.req.header('User-Agent') || 'unknown';
+  const country = (c.req.header('CF-IPCountry') || 'Unknown').toUpperCase();
+  const referrerHost = parseReferrerHost(parsed.data.referrer);
   const visitorHash = await hashVisitor(ip, ua, date);
 
   // Check if visitor already counted today
@@ -83,22 +102,38 @@ analyticsRoutes.post('/hit', async (c) => {
       },
     });
 
-  await db
-    .insert(activeSessions)
-    .values({
-      sessionId: parsed.data.sessionId,
-      path: parsed.data.path,
-      referrer: parsed.data.referrer,
-      lastSeenAt: now,
-    })
-    .onConflictDoUpdate({
-      target: activeSessions.sessionId,
-      set: {
+  await Promise.all([
+    db
+      .insert(countryStats)
+      .values({ date, country, views: 1 })
+      .onConflictDoUpdate({
+        target: [countryStats.date, countryStats.country],
+        set: { views: sql`${countryStats.views} + 1` },
+      }),
+    db
+      .insert(referrerStats)
+      .values({ date, referrer: referrerHost, views: 1 })
+      .onConflictDoUpdate({
+        target: [referrerStats.date, referrerStats.referrer],
+        set: { views: sql`${referrerStats.views} + 1` },
+      }),
+    db
+      .insert(activeSessions)
+      .values({
+        sessionId: parsed.data.sessionId,
         path: parsed.data.path,
         referrer: parsed.data.referrer,
         lastSeenAt: now,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: activeSessions.sessionId,
+        set: {
+          path: parsed.data.path,
+          referrer: parsed.data.referrer,
+          lastSeenAt: now,
+        },
+      }),
+  ]);
 
   return c.json({ ok: true });
 });
@@ -139,7 +174,7 @@ analyticsRoutes.get('/summary', requireAdmin, async (c) => {
   // Prune stale sessions older than 1 hour
   await db.delete(activeSessions).where(lt(activeSessions.lastSeenAt, now - 3_600_000));
 
-  const [activeRows, dailyRows, weeklyRows, topPackageRows] = await Promise.all([
+  const [activeRows, dailyRows, weeklyRows, topPackageRows, topCountryRows, topReferrerRows] = await Promise.all([
     db
       .select()
       .from(activeSessions)
@@ -163,6 +198,24 @@ analyticsRoutes.get('/summary', requireAdmin, async (c) => {
       .from(packageStats)
       .orderBy(desc(packageStats.totalDownloads))
       .limit(10),
+    db
+      .select({
+        country: countryStats.country,
+        views: sql<number>`sum(${countryStats.views})`,
+      })
+      .from(countryStats)
+      .groupBy(countryStats.country)
+      .orderBy(desc(sql`sum(${countryStats.views})`))
+      .limit(8),
+    db
+      .select({
+        referrer: referrerStats.referrer,
+        views: sql<number>`sum(${referrerStats.views})`,
+      })
+      .from(referrerStats)
+      .groupBy(referrerStats.referrer)
+      .orderBy(desc(sql`sum(${referrerStats.views})`))
+      .limit(8),
   ]);
 
   const dailyChrono = [...dailyRows].reverse();
@@ -212,6 +265,14 @@ analyticsRoutes.get('/summary', requireAdmin, async (c) => {
     topPackages: topPackageRows.map((p) => ({
       slug: p.slug,
       downloads: p.totalDownloads,
+    })),
+    topCountries: topCountryRows.map((r) => ({
+      country: r.country,
+      views: Number(r.views ?? 0),
+    })),
+    topReferrers: topReferrerRows.map((r) => ({
+      referrer: r.referrer,
+      views: Number(r.views ?? 0),
     })),
   });
 });

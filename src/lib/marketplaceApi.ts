@@ -45,8 +45,18 @@ export interface LiveProjectDto {
     readonly total: number;
     readonly weekly: readonly { readonly week: string; readonly count: number }[];
   };
+  readonly deletedAt?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+export interface AuditLogItem {
+  readonly id: number;
+  readonly actor: string;
+  readonly action: string;
+  readonly targetSlug: string;
+  readonly details: string;
+  readonly createdAt: string;
 }
 
 export interface AnalyticsSummaryResponse {
@@ -76,6 +86,14 @@ export interface AnalyticsSummaryResponse {
   readonly topPackages: readonly {
     readonly slug: string;
     readonly downloads: number;
+  }[];
+  readonly topCountries?: readonly {
+    readonly country: string;
+    readonly views: number;
+  }[];
+  readonly topReferrers?: readonly {
+    readonly referrer: string;
+    readonly views: number;
   }[];
 }
 
@@ -121,6 +139,7 @@ export interface ProjectQueryOptions {
   readonly q?: string;
   readonly category?: string;
   readonly status?: string;
+  readonly includeDeleted?: boolean;
 }
 
 export function buildDynamicVisuals(
@@ -157,6 +176,7 @@ function buildQueryString(opts: ProjectQueryOptions = {}): string {
   if (opts.q?.trim()) params.set('q', opts.q.trim());
   if (opts.category && opts.category !== 'all') params.set('category', opts.category);
   if (opts.status && opts.status !== 'all') params.set('status', opts.status);
+  if (opts.includeDeleted) params.set('includeDeleted', '1');
   const s = params.toString();
   return s ? `?${s}` : '';
 }
@@ -267,13 +287,41 @@ export async function syncAdminProject(slug: string, token?: string): Promise<bo
   return res.ok;
 }
 
-export async function deleteAdminProject(slug: string, token?: string): Promise<boolean> {
-  const res = await fetch(`${getApiBaseUrl()}/api/admin/projects/${encodeURIComponent(slug)}`, {
+export async function deleteAdminProject(
+  slug: string,
+  token?: string,
+  permanent = false,
+): Promise<boolean> {
+  const qs = permanent ? '?permanent=1' : '';
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/projects/${encodeURIComponent(slug)}${qs}`, {
     method: 'DELETE',
     headers: adminHeaders(token),
     credentials: 'include',
   });
   return res.ok;
+}
+
+export async function restoreAdminProject(slug: string, token?: string): Promise<boolean> {
+  const res = await fetch(`${getApiBaseUrl()}/api/admin/projects/${encodeURIComponent(slug)}/restore`, {
+    method: 'POST',
+    headers: adminHeaders(token),
+    credentials: 'include',
+  });
+  return res.ok;
+}
+
+export async function fetchAuditLogs(token?: string): Promise<AuditLogItem[]> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/api/admin/audit-logs`, {
+      headers: adminHeaders(token),
+      credentials: 'include',
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { logs?: AuditLogItem[] };
+    return data.logs ?? [];
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchAdminMessages(token?: string): Promise<ContactMessageItem[]> {

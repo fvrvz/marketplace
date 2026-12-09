@@ -8,6 +8,7 @@ export interface Env {
   RESEND_API_KEY?: string;
   ADMIN_API_KEY?: string;
   GITHUB_TOKEN?: string;
+  GITHUB_WEBHOOK_SECRET?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
 }
@@ -71,6 +72,7 @@ export interface ProjectDto {
     readonly total: number;
     readonly weekly: readonly { readonly week: string; readonly count: number }[];
   };
+  readonly deletedAt?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
