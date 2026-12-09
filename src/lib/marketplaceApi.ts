@@ -1,4 +1,10 @@
 import { getApiBaseUrl } from './statsClient';
+import {
+  clearPersistedCache,
+  marketplaceQueryClient,
+  readPersistedCache,
+  writePersistedCache,
+} from './queryClient';
 
 export interface InstallMethodDto {
   readonly label: string;
@@ -184,16 +190,32 @@ function buildQueryString(opts: ProjectQueryOptions = {}): string {
 export async function fetchProjects(
   opts: ProjectQueryOptions = {},
 ): Promise<{ projects: LiveProjectDto[]; pagination: PaginationMeta } | null> {
+  const qs = buildQueryString(opts);
+  const cacheKey = `projects:list:${qs || 'default'}`;
+  const persisted = readPersistedCache<{ projects: LiveProjectDto[]; pagination: PaginationMeta }>(
+    cacheKey,
+    180_000,
+  );
+  if (persisted) return persisted;
+
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/projects${buildQueryString(opts)}`, {
-      headers: { Accept: 'application/json' },
+    return await marketplaceQueryClient.fetchQuery({
+      queryKey: ['projects', 'list', qs],
+      staleTime: 180_000,
+      queryFn: async () => {
+        const res = await fetch(`${getApiBaseUrl()}/api/projects${qs}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error('Projects fetch failed');
+        const data = (await res.json()) as { projects?: LiveProjectDto[]; pagination?: PaginationMeta };
+        const result = {
+          projects: data.projects ?? [],
+          pagination: data.pagination ?? { page: 1, limit: 50, total: (data.projects ?? []).length, totalPages: 1 },
+        };
+        writePersistedCache(cacheKey, result);
+        return result;
+      },
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { projects?: LiveProjectDto[]; pagination?: PaginationMeta };
-    return {
-      projects: data.projects ?? [],
-      pagination: data.pagination ?? { page: 1, limit: 50, total: (data.projects ?? []).length, totalPages: 1 },
-    };
   } catch {
     return null;
   }
@@ -203,13 +225,33 @@ export async function fetchProjectDetail(
   slug: string,
   refresh = false,
 ): Promise<{ project: LiveProjectDto; readmeMarkdown: string | null } | null> {
+  const cacheKey = `projects:detail:${slug}`;
+  if (!refresh) {
+    const persisted = readPersistedCache<{ project: LiveProjectDto; readmeMarkdown: string | null }>(
+      cacheKey,
+      300_000,
+    );
+    if (persisted) return persisted;
+  }
+
   try {
-    const qs = refresh ? '?refresh=1' : '';
-    const res = await fetch(`${getApiBaseUrl()}/api/projects/${encodeURIComponent(slug)}${qs}`, {
-      headers: { Accept: 'application/json' },
+    if (refresh) {
+      await marketplaceQueryClient.invalidateQueries({ queryKey: ['projects', 'detail', slug] });
+    }
+    return await marketplaceQueryClient.fetchQuery({
+      queryKey: ['projects', 'detail', slug],
+      staleTime: refresh ? 0 : 300_000,
+      queryFn: async () => {
+        const qs = refresh ? '?refresh=1' : '';
+        const res = await fetch(`${getApiBaseUrl()}/api/projects/${encodeURIComponent(slug)}${qs}`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error('Project detail fetch failed');
+        const data = (await res.json()) as { project: LiveProjectDto; readmeMarkdown: string | null };
+        writePersistedCache(cacheKey, data);
+        return data;
+      },
     });
-    if (!res.ok) return null;
-    return (await res.json()) as { project: LiveProjectDto; readmeMarkdown: string | null };
   } catch {
     return null;
   }
@@ -275,6 +317,10 @@ export async function upsertAdminProject(
     body: JSON.stringify(payload),
   });
   const data = (await res.json()) as { ok?: boolean; error?: string; project?: LiveProjectDto };
+  if (res.ok && data.ok) {
+    clearPersistedCache('projects:');
+    await marketplaceQueryClient.invalidateQueries({ queryKey: ['projects'] });
+  }
   return { ok: res.ok && Boolean(data.ok), error: data.error, project: data.project };
 }
 
@@ -284,6 +330,10 @@ export async function syncAdminProject(slug: string, token?: string): Promise<bo
     headers: adminHeaders(token),
     credentials: 'include',
   });
+  if (res.ok) {
+    clearPersistedCache('projects:');
+    await marketplaceQueryClient.invalidateQueries({ queryKey: ['projects'] });
+  }
   return res.ok;
 }
 
@@ -298,6 +348,10 @@ export async function deleteAdminProject(
     headers: adminHeaders(token),
     credentials: 'include',
   });
+  if (res.ok) {
+    clearPersistedCache('projects:');
+    await marketplaceQueryClient.invalidateQueries({ queryKey: ['projects'] });
+  }
   return res.ok;
 }
 
@@ -307,6 +361,10 @@ export async function restoreAdminProject(slug: string, token?: string): Promise
     headers: adminHeaders(token),
     credentials: 'include',
   });
+  if (res.ok) {
+    clearPersistedCache('projects:');
+    await marketplaceQueryClient.invalidateQueries({ queryKey: ['projects'] });
+  }
   return res.ok;
 }
 

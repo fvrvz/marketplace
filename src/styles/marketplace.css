@@ -766,11 +766,22 @@ kbd,
 .mp-switch {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
   cursor: pointer;
   user-select: none;
   font-size: 0.85rem;
+  font-weight: 500;
   color: var(--mp-text);
+  background: transparent;
+  border: none;
+  padding: 0.25rem 0;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mp-switch:focus-visible .mp-switch-track {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mp-accent) 28%, transparent);
 }
 
 .mp-switch-track {
@@ -870,3 +881,92 @@ kbd,
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* Admin spacing & README markdown + highlight.js */
+.mp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+#admin-app-shell .mp-panel {
+  padding: 1.25rem 1.35rem;
+}
+
+#admin-app-shell table th,
+#admin-app-shell table td {
+  padding: 0.8rem 0.85rem;
+}
+
+.mp-readme-body h1,
+.mp-readme-body h2,
+.mp-readme-body h3 {
+  color: var(--mp-text);
+  margin: 1.4rem 0 0.65rem;
+  line-height: 1.3;
+}
+
+.mp-readme-body p {
+  margin: 0.65rem 0;
+}
+
+.mp-readme-body ul,
+.mp-readme-body ol {
+  margin: 0.6rem 0;
+  padding-left: 1.35rem;
+}
+
+.mp-readme-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.mp-readme-body pre {
+  margin: 0.9rem 0;
+  padding: 1rem 1.1rem;
+  border-radius: 10px;
+  background: #0d1117;
+  border: 1px solid var(--mp-border);
+  overflow-x: auto;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.mp-readme-body code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.84em;
+}
+
+.mp-readme-body :not(pre) > code {
+  padding: 0.15rem 0.4rem;
+  border-radius: 5px;
+  background: var(--mp-surface-2);
+  border: 1px solid var(--mp-border);
+  color: var(--mp-text);
+}
+
+.mp-readme-body table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  font-size: 0.85rem;
+}
+
+.mp-readme-body th,
+.mp-readme-body td {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--mp-border);
+  text-align: left;
+}
+
+.hljs { color: #e6edf3; background: transparent; }
+.hljs-comment, .hljs-quote { color: #8b949e; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-subst { color: #ff7b72; }
+.hljs-number, .hljs-literal, .hljs-variable, .hljs-template-variable { color: #79c0ff; }
+.hljs-string, .hljs-doctag { color: #a5d6ff; }
+.hljs-title, .hljs-section, .hljs-selector-id { color: #d2a8ff; font-weight: 600; }
+.hljs-type, .hljs-class .hljs-title { color: #ffa657; }
+.hljs-tag, .hljs-name, .hljs-attribute { color: #7ee787; }
+.hljs-built_in, .hljs-builtin-name { color: #ffa657; }

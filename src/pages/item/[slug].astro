@@ -106,9 +106,10 @@ const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.link
               {item.description}
             </p>
 
-            <div class="flex flex-wrap gap-2">
+            <div id="detail-actions-row" class="flex flex-wrap gap-2">
               {item.links.landingPage && (
                 <a
+                  id="detail-landing-btn"
                   href={item.links.landingPage}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -119,6 +120,7 @@ const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.link
                 </a>
               )}
               <a
+                id="detail-github-btn"
                 href={item.links.github}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -278,6 +280,32 @@ const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.link
           descEl.textContent = detail.project.description;
         }
 
+        const visualImg = document.getElementById('detail-visual-img') as HTMLImageElement | null;
+        if (visualImg && detail.project.visuals.primary && visualImg.src !== detail.project.visuals.primary) {
+          visualImg.dataset.fallback = detail.project.visuals.fallback;
+          visualImg.src = detail.project.visuals.primary;
+        }
+
+        const actionsRow = document.getElementById('detail-actions-row');
+        const ghBtn = document.getElementById('detail-github-btn') as HTMLAnchorElement | null;
+        if (ghBtn && detail.project.links.github) {
+          ghBtn.href = detail.project.links.github;
+        }
+        if (detail.project.links.landingPage && actionsRow) {
+          let landingBtn = document.getElementById('detail-landing-btn') as HTMLAnchorElement | null;
+          if (!landingBtn) {
+            landingBtn = document.createElement('a');
+            landingBtn.id = 'detail-landing-btn';
+            landingBtn.target = '_blank';
+            landingBtn.rel = 'noopener noreferrer';
+            landingBtn.className = 'mp-btn mp-btn-primary';
+            landingBtn.innerHTML = 'Visit Landing Page <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg>';
+            actionsRow.prepend(landingBtn);
+            if (ghBtn) ghBtn.className = 'mp-btn';
+          }
+          landingBtn.href = detail.project.links.landingPage;
+        }
+
         const verEl = document.getElementById('detail-version-badge');
         if (verEl && detail.project.version) {
           verEl.textContent = `v${detail.project.version}`;
@@ -290,7 +318,10 @@ const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.link
         }
 
         if (detail.readmeMarkdown && readmeEl) {
-          readmeEl.innerHTML = await renderReadmeHtml(detail.readmeMarkdown);
+          readmeEl.innerHTML = await renderReadmeHtml(detail.readmeMarkdown, {
+            repo: detail.project.github.repo,
+            branch: detail.project.github.defaultBranch,
+          });
           if (sourceEl) sourceEl.textContent = `GitHub · ${detail.project.github.defaultBranch}`;
         } else if (readmeEl) {
           readmeEl.innerHTML = '<p style="color: var(--mp-subtle);">No README.md found in repository.</p>';
