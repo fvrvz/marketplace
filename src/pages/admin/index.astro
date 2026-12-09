@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { ChevronDown, Copy, Terminal } from '@lucide/astro';
 ---
 
 <BaseLayout title="Control Center — fvrvz.market Admin">
@@ -13,14 +14,16 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         </p>
         <div id="admin-auth-error" style="display: none; color: #ef4444; font-size: 0.82rem; margin-bottom: 0.75rem;"></div>
         <form id="admin-token-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
-          <input
-            id="admin-token-input"
-            type="password"
-            class="mp-search-input"
-            style="padding-left: 0.9rem;"
-            placeholder="Paste ADMIN_API_KEY..."
-            required
-          />
+          <div class="mp-field">
+            <label class="mp-label" for="admin-token-input">Admin API Key</label>
+            <input
+              id="admin-token-input"
+              type="password"
+              class="mp-control"
+              placeholder="Paste ADMIN_API_KEY..."
+              required
+            />
+          </div>
           <button type="submit" class="mp-btn mp-btn-primary">Unlock Control Center</button>
         </form>
       </div>
@@ -43,8 +46,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           </div>
         </div>
 
-        <!-- KPI Cards -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
+        <!-- Fluid KPI Cards -->
+        <div class="mp-admin-kpi-grid">
           <div class="mp-panel">
             <div style="font-size: 0.76rem; color: var(--mp-subtle);">Active Now (3m)</div>
             <div id="kpi-active-visitors" style="font-size: 1.75rem; font-weight: 800; color: var(--mp-success);">0</div>
@@ -58,7 +61,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             <div id="kpi-today-views" style="font-size: 1.75rem; font-weight: 800;">0</div>
           </div>
           <div class="mp-panel">
-            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Projects in D1</div>
+            <div style="font-size: 0.76rem; color: var(--mp-subtle);">Total Projects</div>
             <div id="kpi-total-projects" style="font-size: 1.75rem; font-weight: 800;">0</div>
           </div>
           <div class="mp-panel">
@@ -67,8 +70,8 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           </div>
         </div>
 
-        <!-- Charts Grid -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.1rem; margin-bottom: 1.25rem;">
+        <!-- Fluid Charts Grid -->
+        <div class="mp-admin-chart-grid">
           <div class="mp-panel">
             <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Daily Visitors &amp; Views (30d)</h2>
             <div style="height: 240px; position: relative;">
@@ -84,7 +87,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
         </div>
 
         <!-- Top Packages + Realtime Sessions + Service Uptime -->
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.1rem; margin-bottom: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.1rem; margin-bottom: 1.5rem;">
           <div class="mp-panel">
             <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">Top Packages</h2>
             <div style="height: 220px; position: relative;">
@@ -97,51 +100,153 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
           </div>
           <div class="mp-panel">
             <h2 style="margin: 0 0 0.75rem; font-size: 1rem; font-weight: 700;">FaySo Service Health</h2>
-            <div id="admin-health-list" style="display: flex; flex-direction: column; gap: 0.45rem;"></div>
+            <div id="admin-health-list" style="display: flex; flex-direction: column; gap: 0.45rem;">
+              <div class="mp-skeleton" style="height: 32px;"></div>
+              <div class="mp-skeleton" style="height: 32px;"></div>
+              <div class="mp-skeleton" style="height: 32px;"></div>
+            </div>
           </div>
         </div>
 
-        <!-- Add / Edit Project Form -->
+        <!-- Add / Edit Project Form (Custom Controls) -->
         <div id="project-editor-card" class="mp-panel" style="margin-bottom: 1.5rem;">
           <div class="flex items-center justify-between gap-2" style="margin-bottom: 1rem;">
-            <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Add / Update Project or Package</h2>
-            <button id="admin-reset-form-btn" type="button" class="mp-btn" style="height: 30px; font-size: 0.78rem;">Clear Form</button>
+            <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Add or Update Project</h2>
+            <button id="admin-reset-form-btn" type="button" class="mp-btn" style="height: 32px; font-size: 0.78rem;">Clear Form</button>
           </div>
-          <form id="admin-project-form" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
-            <input id="proj-slug" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Slug (e.g. nostyle-css)" required />
-            <input id="proj-name" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Display Name" required />
-            <input id="proj-tagline" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Short Tagline" required />
-            <select id="proj-category" class="mp-search-input" style="padding-left: 0.8rem;">
-              <option value="package">Package</option>
-              <option value="ui-kit">UI Kit</option>
-              <option value="saas">SaaS</option>
-              <option value="app">App</option>
-            </select>
-            <input id="proj-ecosystem" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Ecosystem (npm, go, react...)" required />
-            <input id="proj-language" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Language / Stack" required />
-            <input id="proj-version" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Version (e.g. 1.0.0)" value="1.0.0" />
-            <input id="proj-github" type="url" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="GitHub Repo URL" required />
-            <input id="proj-landing" type="url" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Live URL (optional, for screenshot)" />
-            <input id="proj-install-label" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Install Label (npm, go get...)" value="npm" />
-            <input id="proj-install" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Install Command" />
-            <input id="proj-tags" class="mp-search-input" style="padding-left: 0.8rem;" placeholder="Tags (comma separated)" />
-            <textarea id="proj-description" rows="2" class="mp-search-input" style="padding: 0.65rem 0.8rem; grid-column: 1 / -1;" placeholder="Fallback custom description (used if GitHub repo description is empty)" required></textarea>
-            <div class="flex flex-wrap items-center gap-4" style="grid-column: 1 / -1;">
-              <label class="flex items-center gap-2" style="font-size: 0.85rem;">
-                <input id="proj-featured" type="checkbox" /> Featured
-              </label>
-              <label class="flex items-center gap-2" style="font-size: 0.85rem;">
-                <input id="proj-private" type="checkbox" /> Private
-              </label>
-              <button type="submit" class="mp-btn mp-btn-primary">Save Project to D1</button>
+          <form id="admin-project-form" class="mp-admin-form-grid">
+            <div class="mp-field">
+              <label class="mp-label" for="proj-slug">Slug</label>
+              <input id="proj-slug" class="mp-control mp-mono" placeholder="e.g. nostyle-css" required />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-name">Display Name</label>
+              <input id="proj-name" class="mp-control" placeholder="e.g. NoStyle CSS" required />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-tagline">Short Tagline</label>
+              <input id="proj-tagline" class="mp-control" placeholder="One-line summary" required />
+            </div>
+
+            <!-- Custom Category Select -->
+            <div class="mp-field">
+              <span class="mp-label">Category</span>
+              <div id="proj-category-select" class="mp-custom-select" data-value="package" data-open="false">
+                <button type="button" class="mp-select-trigger">
+                  <span class="mp-select-label">Package</span>
+                  <ChevronDown size={15} />
+                </button>
+                <div class="mp-select-menu">
+                  <button type="button" class="mp-select-option" data-value="package" data-label="Package" data-selected="true">Package</button>
+                  <button type="button" class="mp-select-option" data-value="ui-kit" data-label="UI Kit">UI Kit</button>
+                  <button type="button" class="mp-select-option" data-value="saas" data-label="SaaS Platform">SaaS Platform</button>
+                  <button type="button" class="mp-select-option" data-value="app" data-label="Application">Application</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom Status Select -->
+            <div class="mp-field">
+              <span class="mp-label">Release Status</span>
+              <div id="proj-status-select" class="mp-custom-select" data-value="stable" data-open="false">
+                <button type="button" class="mp-select-trigger">
+                  <span class="mp-select-label">Stable</span>
+                  <ChevronDown size={15} />
+                </button>
+                <div class="mp-select-menu">
+                  <button type="button" class="mp-select-option" data-value="stable" data-label="Stable" data-selected="true">Stable</button>
+                  <button type="button" class="mp-select-option" data-value="beta" data-label="Beta">Beta</button>
+                  <button type="button" class="mp-select-option" data-value="coming-soon" data-label="Coming Soon">Coming Soon</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-ecosystem">Ecosystem</label>
+              <input id="proj-ecosystem" class="mp-control" placeholder="npm, go, rust, react..." value="npm" required />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-language">Language / Stack</label>
+              <input id="proj-language" class="mp-control" placeholder="TypeScript, Go, Rust..." value="TypeScript" required />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-version">Version</label>
+              <input id="proj-version" class="mp-control mp-mono" placeholder="1.0.0" value="1.0.0" />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-github">GitHub Repository URL</label>
+              <input id="proj-github" type="url" class="mp-control" placeholder="https://github.com/fvrvz/..." required />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-landing">Live URL (for screenshot)</label>
+              <input id="proj-landing" type="url" class="mp-control" placeholder="https://..." />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-install-label">Install Label</label>
+              <input id="proj-install-label" class="mp-control" placeholder="npm, pnpm, go get..." value="npm" />
+            </div>
+
+            <div class="mp-field">
+              <label class="mp-label" for="proj-install">Install Command</label>
+              <input id="proj-install" class="mp-control mp-mono" placeholder="npm install ..." />
+            </div>
+
+            <div class="mp-field" style="grid-column: 1 / -1;">
+              <label class="mp-label" for="proj-tags">Tags (comma separated)</label>
+              <input id="proj-tags" class="mp-control" placeholder="typescript, cli, cloudflare" />
+            </div>
+
+            <div class="mp-field" style="grid-column: 1 / -1;">
+              <label class="mp-label" for="proj-description">Fallback Description (used if GitHub description is empty)</label>
+              <textarea id="proj-description" rows="2" class="mp-control" style="min-height: 74px; resize: vertical;" placeholder="Describe what this project does..." required></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-5" style="grid-column: 1 / -1;">
+              <button id="proj-featured-switch" type="button" role="switch" aria-checked="false" class="mp-switch">
+                <span class="mp-switch-track"><span class="mp-switch-thumb"></span></span>
+                <span>Featured on Home</span>
+              </button>
+
+              <button id="proj-private-switch" type="button" role="switch" aria-checked="false" class="mp-switch">
+                <span class="mp-switch-track"><span class="mp-switch-thumb"></span></span>
+                <span>Private Preview</span>
+              </button>
+
+              <button type="submit" class="mp-btn mp-btn-primary">Save Project</button>
               <span id="admin-project-status" style="font-size: 0.82rem; color: var(--mp-muted);"></span>
             </div>
           </form>
         </div>
 
-        <!-- Projects Table -->
+        <!-- Registered Projects with Real-time Filters & Pagination -->
         <div class="mp-panel" style="margin-bottom: 1.5rem; overflow-x: auto;">
-          <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Registered Projects</h2>
+          <div class="flex flex-wrap items-center justify-between gap-3" style="margin-bottom: 1rem;">
+            <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Registered Projects</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                id="admin-proj-search"
+                type="search"
+                class="mp-control"
+                style="width: 220px; min-height: 34px;"
+                placeholder="Filter projects..."
+              />
+              <div class="mp-segmented" role="tablist">
+                <button type="button" class="mp-seg-btn" data-admin-cat="all" data-active="true">All</button>
+                <button type="button" class="mp-seg-btn" data-admin-cat="package">Packages</button>
+                <button type="button" class="mp-seg-btn" data-admin-cat="ui-kit">UI Kits</button>
+                <button type="button" class="mp-seg-btn" data-admin-cat="saas">SaaS</button>
+                <button type="button" class="mp-seg-btn" data-admin-cat="app">Apps</button>
+              </div>
+            </div>
+          </div>
+
           <table style="width: 100%; border-collapse: collapse; text-align: left;">
             <thead>
               <tr style="border-bottom: 1px solid var(--mp-border); font-size: 0.78rem; color: var(--mp-subtle);">
@@ -154,12 +259,52 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
             </thead>
             <tbody id="admin-projects-tbody"></tbody>
           </table>
+
+          <div class="flex flex-wrap items-center justify-between gap-2" style="margin-top: 1rem;">
+            <span id="admin-page-info" class="mp-mono" style="font-size: 0.78rem; color: var(--mp-subtle);">Page 1 of 1</span>
+            <div class="flex items-center gap-2">
+              <button id="admin-prev-page" type="button" class="mp-btn" style="height: 32px; font-size: 0.8rem;">Previous</button>
+              <button id="admin-next-page" type="button" class="mp-btn" style="height: 32px; font-size: 0.8rem;">Next</button>
+            </div>
+          </div>
         </div>
 
-        <!-- Contact Messages -->
-        <div class="mp-panel">
-          <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Contact Messages</h2>
-          <div id="admin-messages-list" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+        <!-- CLI Onboarding Guide + Contact Messages -->
+        <div class="mp-admin-chart-grid">
+          <div class="mp-panel">
+            <div class="flex items-center gap-2" style="margin-bottom: 0.75rem;">
+              <Terminal size={18} style="color: var(--mp-accent);" />
+              <h2 style="margin: 0; font-size: 1.05rem; font-weight: 700;">CLI Onboarding Guide</h2>
+            </div>
+            <p style="margin: 0 0 0.9rem; font-size: 0.84rem; color: var(--mp-muted);">
+              Run the Rust-powered <code class="mp-mono">fvrvz-market</code> CLI inside any project folder to auto-detect <code class="mp-mono">package.json</code>, <code class="mp-mono">Cargo.toml</code>, <code class="mp-mono">go.mod</code>, or <code class="mp-mono">pubspec.yaml</code> and publish directly:
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+              <div class="mp-install-box" style="justify-content: space-between;">
+                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli login --token &lt;ADMIN_API_KEY&gt;</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli login --token " style="height: 28px; font-size: 0.72rem;">
+                  <Copy size={12} /> Copy
+                </button>
+              </div>
+              <div class="mp-install-box" style="justify-content: space-between;">
+                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli publish</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish" style="height: 28px; font-size: 0.72rem;">
+                  <Copy size={12} /> Copy
+                </button>
+              </div>
+              <div class="mp-install-box" style="justify-content: space-between;">
+                <code class="mp-mono" style="font-size: 0.78rem;">npx @fvrvz/marketplace-cli publish --yes --featured</code>
+                <button type="button" class="mp-btn" data-copy-cli="npx @fvrvz/marketplace-cli publish --yes --featured" style="height: 28px; font-size: 0.72rem;">
+                  <Copy size={12} /> Copy
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mp-panel">
+            <h2 style="margin: 0 0 0.85rem; font-size: 1.05rem; font-weight: 700;">Contact Messages</h2>
+            <div id="admin-messages-list" style="display: flex; flex-direction: column; gap: 0.75rem;"></div>
+          </div>
         </div>
       </div>
     </div>

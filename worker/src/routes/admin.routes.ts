@@ -57,8 +57,16 @@ adminRoutes.get('/me', (c) => {
 adminRoutes.get('/projects', async (c) => {
   const db = drizzle(c.env.marketplace_db, { schema });
   await ensureSeededProjects(db);
-  const items = await listProjects(db);
-  return c.json({ projects: items });
+  const page = Number(c.req.query('page') ?? 1);
+  const limit = Number(c.req.query('limit') ?? 10);
+  const result = await listProjects(db, {
+    page: Number.isFinite(page) ? page : 1,
+    limit: Number.isFinite(limit) ? limit : 10,
+    q: c.req.query('q'),
+    category: c.req.query('category'),
+    status: c.req.query('status'),
+  });
+  return c.json(result);
 });
 
 adminRoutes.post('/projects', async (c) => {
@@ -169,7 +177,10 @@ adminRoutes.get('/health-check', async (c) => {
     MONITORED_SERVICES.map(async (svc) => {
       const start = Date.now();
       try {
-        const res = await fetch(svc.url, { method: 'HEAD' });
+        const res = await fetch(svc.url, {
+          method: 'HEAD',
+          signal: AbortSignal.timeout(2500),
+        });
         return {
           name: svc.name,
           url: svc.url,
