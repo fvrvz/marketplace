@@ -199,7 +199,7 @@ function renderRealtimeAndKpis(
   if (sessionsEl) {
     if (summary.realtime.sessions.length === 0) {
       sessionsEl.innerHTML =
-        '<p style="color: var(--mp-subtle); font-size: 0.85rem; margin: 0;">No active visitors in the last 3 minutes.</p>';
+        '<p style="color: var(--mp-subtle); font-size: 0.85rem; margin: 0;">No active visitors in the last 5 minutes.</p>';
     } else {
       sessionsEl.innerHTML = summary.realtime.sessions
         .map(
@@ -713,13 +713,27 @@ export async function initAdminDashboard(): Promise<void> {
 
   if (pollTimer) window.clearInterval(pollTimer);
   pollTimer = window.setInterval(async () => {
+    if (document.visibilityState !== 'visible' || !window.location.pathname.startsWith('/admin')) {
+      return;
+    }
     const summary = await fetchAnalyticsSummary(activeToken);
     if (summary) {
       const totalDownloads = summary.topPackages.reduce((acc, p) => acc + p.downloads, 0);
       const curTotal = Number(document.getElementById('kpi-total-projects')?.textContent ?? '0');
       renderRealtimeAndKpis(summary, curTotal, totalDownloads);
     }
-  }, 10_000);
+  }, 60_000);
+
+  document.addEventListener(
+    'astro:before-preparation',
+    () => {
+      if (pollTimer) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    },
+    { once: true },
+  );
 
   const projectForm = document.getElementById('admin-project-form') as HTMLFormElement | null;
   const formStatus = document.getElementById('admin-project-status');

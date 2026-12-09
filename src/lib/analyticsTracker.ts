@@ -1,6 +1,8 @@
 import { getApiBaseUrl } from './statsClient';
 
 const SESSION_KEY = 'mp_visitor_session_id';
+let lastHitPath = '';
+let lastHitAt = 0;
 
 function getOrCreateSessionId(): string {
   try {
@@ -17,45 +19,30 @@ function getOrCreateSessionId(): string {
   }
 }
 
-function sendBeaconOrFetch(endpoint: string, payload: Record<string, string>): void {
-  const url = `${getApiBaseUrl()}${endpoint}`;
-  const body = JSON.stringify(payload);
-  try {
-    void fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    });
-  } catch {
-    // ignore analytics errors
-  }
-}
-
 export function initMarketplaceAnalytics(): void {
   if (typeof window === 'undefined') return;
   const path = window.location.pathname || '/';
   if (path.startsWith('/admin')) return;
 
-  const sessionId = getOrCreateSessionId();
-  sendBeaconOrFetch('/api/analytics/hit', {
-    sessionId,
-    path,
-    referrer: document.referrer || '',
-  });
+  // Deduplicate rapid duplicate astro:page-load events on the same path
+  const now = Date.now();
+  if (path === lastHitPath && now - lastHitAt < 5000) return;
+  lastHitPath = path;
+  lastHitAt = now;
 
-  const globalObj = window as unknown as { __mpHeartbeatTimer?: number };
-  if (globalObj.__mpHeartbeatTimer) {
-    window.clearInterval(globalObj.__mpHeartbeatTimer);
-  }
-  globalObj.__mpHeartbeatTimer = window.setInterval(() => {
-    if (document.visibilityState !== 'visible') return;
-    const currentPath = window.location.pathname || '/';
-    if (currentPath.startsWith('/admin')) return;
-    sendBeaconOrFetch('/api/analytics/heartbeat', {
-      sessionId,
-      path: currentPath,
-      referrer: '',
+  const sessionId = getOrCreateSessionId();
+  try {
+    void fetch(`${getApiBaseUrl()}/api/analytics/hit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId,
+        path,
+        referrer: document.referrer || '',
+      }),
+      keepalive: true,
     });
-  }, 30_000);
+  } catch {
+    // ignore analytics errors
+  }
 }

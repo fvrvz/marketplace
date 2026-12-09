@@ -21,7 +21,8 @@ const HitSchema = z.object({
   referrer: z.string().trim().max(300).optional().default(''),
 });
 
-const ACTIVE_WINDOW_MS = 180_000; // 3 minutes for realtime active visitors
+const ACTIVE_WINDOW_MS = 300_000; // 5 minutes active window (no heartbeat polling)
+const BOT_UA_RE = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|uptime|curl|wget|python-requests/i;
 
 async function hashVisitor(ip: string, ua: string, date: string): Promise<string> {
   const bytes = new TextEncoder().encode(`${date}:${ip}:${ua}`);
@@ -61,6 +62,11 @@ function parseReferrerHost(raw: string): string {
 export const analyticsRoutes = new Hono<HonoEnv>();
 
 analyticsRoutes.post('/hit', async (c) => {
+  const ua = c.req.header('User-Agent') || '';
+  if (BOT_UA_RE.test(ua)) {
+    return c.json({ ok: true, ignored: 'bot' });
+  }
+
   const raw: unknown = await c.req.json().catch(() => null);
   const parsed = HitSchema.safeParse(raw);
   if (!parsed.success) {
@@ -72,10 +78,9 @@ analyticsRoutes.post('/hit', async (c) => {
   const nowIso = new Date(now).toISOString();
   const date = todayUtc();
   const ip = c.req.header('CF-Connecting-IP') || '0.0.0.0';
-  const ua = c.req.header('User-Agent') || 'unknown';
   const country = (c.req.header('CF-IPCountry') || 'Unknown').toUpperCase();
   const referrerHost = parseReferrerHost(parsed.data.referrer);
-  const visitorHash = await hashVisitor(ip, ua, date);
+  const visitorHash = await hashVisitor(ip, ua || 'unknown', date);
 
   // Check if visitor already counted today
   const insertedDedup = await db
@@ -138,33 +143,8 @@ analyticsRoutes.post('/hit', async (c) => {
   return c.json({ ok: true });
 });
 
-analyticsRoutes.post('/heartbeat', async (c) => {
-  const raw: unknown = await c.req.json().catch(() => null);
-  const parsed = HitSchema.safeParse(raw);
-  if (!parsed.success) {
-    return c.json({ error: 'Invalid heartbeat payload' }, 400);
-  }
-
-  const db = drizzle(c.env.marketplace_db, { schema });
-  const now = Date.now();
-  await db
-    .insert(activeSessions)
-    .values({
-      sessionId: parsed.data.sessionId,
-      path: parsed.data.path,
-      referrer: parsed.data.referrer,
-      lastSeenAt: now,
-    })
-    .onConflictDoUpdate({
-      target: activeSessions.sessionId,
-      set: {
-        path: parsed.data.path,
-        lastSeenAt: now,
-      },
-    });
-
-  return c.json({ ok: true });
-});
+// Deprecated no-op endpoint so older cached clients never log 404s or write to D1
+analyticsRoutes.post('/heartbeat', (c) => c.body(null, 204));
 
 analyticsRoutes.get('/summary', requireAdmin, async (c) => {
   const db = drizzle(c.env.marketplace_db, { schema });

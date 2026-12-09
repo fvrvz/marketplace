@@ -1,14 +1,13 @@
 import { Hono } from 'hono';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { z } from 'zod';
 import * as schema from '../db/schema';
-import { contactMessages, packageStats, weeklyDownloads } from '../db/schema';
+import { contactMessages, githubCache, packageStats, projects, weeklyDownloads } from '../db/schema';
 import type { HonoEnv } from '../types';
 import { getProjectDetail, listProjects } from '../services/project.service';
 import { renderProjectPreviewSvg } from '../services/github.service';
 import { ensureSeededProjects } from '../services/seed.service';
-import { githubCache, projects } from '../db/schema';
 
 const ContactSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
@@ -154,7 +153,18 @@ publicRoutes.get('/stats/:slug', async (c) => {
 
 publicRoutes.post('/stats/:slug/download', async (c) => {
   const slug = c.req.param('slug');
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    return c.json({ error: 'Invalid project slug' }, 400);
+  }
   const db = drizzle(c.env.marketplace_db, { schema });
+  const existingProj = await db
+    .select({ slug: projects.slug })
+    .from(projects)
+    .where(and(eq(projects.slug, slug), isNull(projects.deletedAt)))
+    .get();
+  if (!existingProj) {
+    return c.json({ error: 'Project not found' }, 404);
+  }
   const nowIso = new Date().toISOString();
   const weekStart = getCurrentWeekStart();
 
