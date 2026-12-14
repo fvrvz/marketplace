@@ -83,7 +83,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
       <div id="catalog-grid" class="mp-grid">
         {MARKETPLACE_ITEMS.map((item) => {
           const primaryInstall = item.installMethods[0];
-          const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github);
+          const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github, item.screenshot);
 
           return (
             <article

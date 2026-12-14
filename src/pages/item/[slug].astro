@@ -19,7 +19,7 @@ interface Props {
 const { item } = Astro.props;
 const latestWeek = item.fallbackDownloads.weekly.at(-1)?.count ?? 0;
 const primaryMethod = item.installMethods[0];
-const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github);
+const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github, item.screenshot);
 ---
 
 <BaseLayout title={`${item.name} — fvrvz.market`} description={item.tagline}>
