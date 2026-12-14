@@ -26,8 +26,7 @@ const {
     <meta property="og:description" content={description} />
     <meta name="theme-color" content="#09090b" />
     <meta name="css-framework" content="NoStyle CSS v2.0.1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
-    <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=2" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -38,11 +37,17 @@ const {
     <ClientRouter />
     <script is:inline>
       (() => {
+        const syncThemeColor = (theme) => {
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'light' ? '#eef2f9' : '#09090b');
+          }
+        };
         const applyTheme = () => {
           const saved = localStorage.getItem('mp-theme');
-          if (saved === 'light' || saved === 'dark') {
-            document.documentElement.setAttribute('data-theme', saved);
-          }
+          const theme = saved === 'light' || saved === 'dark' ? saved : (document.documentElement.getAttribute('data-theme') || 'dark');
+          document.documentElement.setAttribute('data-theme', theme);
+          syncThemeColor(theme);
         };
         applyTheme();
         document.addEventListener('astro:after-swap', applyTheme);
@@ -270,6 +275,10 @@ const {
           const next = current === 'dark' ? 'light' : 'dark';
           document.documentElement.setAttribute('data-theme', next);
           localStorage.setItem('mp-theme', next);
+          const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+          if (themeMeta) {
+            themeMeta.content = next === 'light' ? '#eef2f9' : '#09090b';
+          }
           syncThemeIcons();
         });
 

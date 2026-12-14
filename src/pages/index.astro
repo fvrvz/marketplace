@@ -100,7 +100,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
                   alt={`${item.name} preview`}
                   loading="lazy"
                   decoding="async"
-                  onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
+                  onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){if(this.dataset.fallback==='/favicon.svg'){this.classList.add('mp-card-fallback');this.onerror=null;}this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
                 />
                 <div class="mp-card-float">
                   <span class="mp-chip">{getCategoryLabel(item.category)}</span>
@@ -312,6 +312,9 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
     const img = article.querySelector('img');
     img?.addEventListener('error', () => {
       if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+        if (img.dataset.fallback === '/favicon.svg') {
+          img.classList.add('mp-card-fallback');
+        }
         img.src = img.dataset.fallback;
         img.dataset.fallback = '/favicon.svg';
       }
@@ -331,6 +334,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
         if (countEl && p.stats.total > 0) countEl.textContent = p.stats.total.toLocaleString();
         const imgEl = existing.querySelector<HTMLImageElement>('.mp-card-media img');
         if (imgEl && p.visuals.primary && imgEl.src !== p.visuals.primary) {
+          imgEl.classList.remove('mp-card-fallback');
           imgEl.dataset.fallback = p.visuals.fallback;
           imgEl.src = p.visuals.primary;
         }
