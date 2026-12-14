@@ -573,6 +573,24 @@ kbd,
   font-size: 0.84rem;
 }
 
+.fayso-logo-light {
+  display: none;
+  vertical-align: middle;
+}
+
+.fayso-logo-dark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+:root[data-theme='light'] .fayso-logo-light {
+  display: inline-block;
+}
+
+:root[data-theme='light'] .fayso-logo-dark {
+  display: none;
+}
+
 /* Command Palette Modal */
 .mp-modal-backdrop {
   position: fixed;
