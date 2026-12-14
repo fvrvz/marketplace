@@ -152,8 +152,12 @@ export function buildDynamicVisuals(
   slug: string,
   _landingPage?: string,
   _githubUrl?: string,
+  screenshot?: string,
 ): { primary: string; fallback: string } {
   const previewSvg = `${getApiBaseUrl()}/api/projects/${encodeURIComponent(slug)}/preview.svg`;
+  if (screenshot?.trim()) {
+    return { primary: screenshot, fallback: previewSvg };
+  }
   return { primary: previewSvg, fallback: '/favicon.svg' };
 }
 

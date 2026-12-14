@@ -364,6 +364,11 @@ kbd,
   transition: transform 0.35s ease;
 }
 
+.mp-card-media img.mp-card-fallback {
+  object-fit: contain;
+  padding: 1.75rem;
+}
+
 .mp-card:hover .mp-card-media img {
   transform: scale(1.025);
 }
@@ -566,6 +571,24 @@ kbd,
   padding: 2rem 0;
   color: var(--mp-subtle);
   font-size: 0.84rem;
+}
+
+.fayso-logo-light {
+  display: none;
+  vertical-align: middle;
+}
+
+.fayso-logo-dark {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+:root[data-theme='light'] .fayso-logo-light {
+  display: inline-block;
+}
+
+:root[data-theme='light'] .fayso-logo-dark {
+  display: none;
 }
 
 /* Command Palette Modal */
