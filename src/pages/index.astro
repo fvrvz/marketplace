@@ -14,7 +14,7 @@ const publicCount = MARKETPLACE_ITEMS.filter((i) => !i.isPrivate).length;
 const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
 ---
 
-<BaseLayout title="fvrvz.market — Developer Marketplace & App Showcase">
+<BaseLayout title="FaySo Market — Software Marketplace & App Showcase">
   <section class="mp-hero">
     <div class="mp-container">
       <span class="mp-eyebrow mp-animate">
@@ -83,7 +83,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
       <div id="catalog-grid" class="mp-grid">
         {MARKETPLACE_ITEMS.map((item) => {
           const primaryInstall = item.installMethods[0];
-          const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github);
+          const visuals = buildDynamicVisuals(item.slug, item.links.landingPage, item.links.github, item.screenshot);
 
           return (
             <article
@@ -91,6 +91,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
               data-slug={item.slug}
               data-category={item.category}
               data-status={item.status}
+              data-npm-package={item.npmPackage ?? ''}
               data-search={`${item.name} ${item.tagline} ${item.language} ${item.ecosystem} ${item.tags.join(' ')}`.toLowerCase()}
             >
               <a href={`/item/${item.slug}`} class="mp-card-media" aria-label={`View ${item.name} details`}>
@@ -100,10 +101,11 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
                   alt={`${item.name} preview`}
                   loading="lazy"
                   decoding="async"
-                  onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
+                  onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){if(this.dataset.fallback==='/favicon.svg'){this.classList.add('mp-card-fallback');this.onerror=null;}this.src=this.dataset.fallback;this.dataset.fallback='/favicon.svg';}else{this.onerror=null;}"
                 />
                 <div class="mp-card-float">
                   <span class="mp-chip">{getCategoryLabel(item.category)}</span>
+                  <span class="mp-chip mp-mono" data-version-badge={item.slug}>v{item.version}</span>
                   <span class="mp-chip">
                     {item.isPrivate && <Lock size={11} />}
                     {item.language}
@@ -180,6 +182,7 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
 <script>
   import { fetchAllPackageStats, recordPackageDownload } from '../lib/statsClient';
   import { fetchProjects, type LiveProjectDto } from '../lib/marketplaceApi';
+  import { fetchAllNpmSnapshots } from '../lib/npmClient';
 
   const searchInput = document.getElementById('catalog-search') as HTMLInputElement | null;
   const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
@@ -276,6 +279,31 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
     }
   });
 
+  const npmEntries = Array.from(document.querySelectorAll<HTMLElement>('#catalog-grid [data-npm-package]'))
+    .map((el) => ({
+      slug: el.dataset.slug ?? '',
+      npmPackage: el.dataset.npmPackage ?? '',
+    }))
+    .filter((entry) => entry.slug && entry.npmPackage);
+
+  if (npmEntries.length > 0) {
+    fetchAllNpmSnapshots(npmEntries).then((snapshots) => {
+      for (const [slug, snap] of Object.entries(snapshots)) {
+        if (snap.version) {
+          const verEl = document.querySelector<HTMLElement>(`[data-version-badge="${slug}"]`);
+          if (verEl) verEl.textContent = `v${snap.version}`;
+        }
+        if (snap.weeklyDownloads !== null) {
+          const countEl = document.querySelector<HTMLElement>(`[data-download-count="${slug}"]`);
+          if (countEl) {
+            countEl.textContent = `${snap.weeklyDownloads.toLocaleString()}/wk`;
+            countEl.title = `Real npm weekly downloads for ${snap.packageName}`;
+          }
+        }
+      }
+    });
+  }
+
   const escapeHtml = (val: string): string =>
     val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -312,6 +340,9 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
     const img = article.querySelector('img');
     img?.addEventListener('error', () => {
       if (img.dataset.fallback && img.src !== img.dataset.fallback) {
+        if (img.dataset.fallback === '/favicon.svg') {
+          img.classList.add('mp-card-fallback');
+        }
         img.src = img.dataset.fallback;
         img.dataset.fallback = '/favicon.svg';
       }
@@ -330,7 +361,9 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
         const countEl = existing.querySelector<HTMLElement>(`[data-download-count="${p.slug}"]`);
         if (countEl && p.stats.total > 0) countEl.textContent = p.stats.total.toLocaleString();
         const imgEl = existing.querySelector<HTMLImageElement>('.mp-card-media img');
-        if (imgEl && p.visuals.primary && imgEl.src !== p.visuals.primary) {
+        const currentSrc = imgEl?.getAttribute('src') ?? '';
+        if (imgEl && p.visuals.primary && !currentSrc.startsWith('/screenshots/') && imgEl.src !== p.visuals.primary) {
+          imgEl.classList.remove('mp-card-fallback');
           imgEl.dataset.fallback = p.visuals.fallback;
           imgEl.src = p.visuals.primary;
         }
