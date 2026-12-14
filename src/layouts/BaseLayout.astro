@@ -12,7 +12,7 @@ interface Props {
 
 const {
   title,
-  description = 'Developer marketplace and showcase for reusable libraries, UI kits, and SaaS apps by Faraaz Khan.',
+  description = 'FaySo Market — Curated software marketplace and showcase for libraries, UI kits, and SaaS platforms by FaySo Labs.',
 } = Astro.props;
 ---
 
@@ -66,7 +66,7 @@ const {
       <nav class="mp-container mp-nav" aria-label="Primary">
         <a href="/" class="mp-brand">
           <img src="/favicon.svg" alt="" width="26" height="26" style="border-radius: 7px;" />
-          <span>fvrvz<span style="color: var(--mp-accent);">.market</span></span>
+          <span>FaySo<span style="color: var(--mp-accent);"> Market</span></span>
         </a>
 
         <div class="mp-nav-links">
@@ -208,6 +208,13 @@ const {
         requestAnimationFrame(raf);
       };
       requestAnimationFrame(raf);
+
+      document.addEventListener('astro:after-swap', () => {
+        if (!window.location.hash) {
+          lenis.scrollTo(0, { immediate: true });
+          window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+        }
+      });
 
       // Navigation progress bar
       let progressHideTimer: number | undefined;

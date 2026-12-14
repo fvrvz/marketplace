@@ -14,7 +14,7 @@ const publicCount = MARKETPLACE_ITEMS.filter((i) => !i.isPrivate).length;
 const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
 ---
 
-<BaseLayout title="fvrvz.market — Developer Marketplace & App Showcase">
+<BaseLayout title="FaySo Market — Software Marketplace & App Showcase">
   <section class="mp-hero">
     <div class="mp-container">
       <span class="mp-eyebrow mp-animate">
@@ -333,7 +333,8 @@ const ecosystemsCount = new Set(MARKETPLACE_ITEMS.map((i) => i.ecosystem)).size;
         const countEl = existing.querySelector<HTMLElement>(`[data-download-count="${p.slug}"]`);
         if (countEl && p.stats.total > 0) countEl.textContent = p.stats.total.toLocaleString();
         const imgEl = existing.querySelector<HTMLImageElement>('.mp-card-media img');
-        if (imgEl && p.visuals.primary && imgEl.src !== p.visuals.primary) {
+        const currentSrc = imgEl?.getAttribute('src') ?? '';
+        if (imgEl && p.visuals.primary && !currentSrc.startsWith('/screenshots/') && imgEl.src !== p.visuals.primary) {
           imgEl.classList.remove('mp-card-fallback');
           imgEl.dataset.fallback = p.visuals.fallback;
           imgEl.src = p.visuals.primary;
